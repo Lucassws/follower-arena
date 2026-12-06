@@ -12,7 +12,7 @@
 import { hostname } from "node:os";
 import type { JobRow, Json } from "@follower-arena/database";
 import { createServiceClient } from "@follower-arena/database/server";
-import { processEvents, recheckFollowers, refreshTokens } from "@follower-arena/instagram";
+import { checkConnections, processEvents, recheckFollowers } from "@follower-arena/instagram";
 import { loadRootEnv } from "./config";
 import { notify, notifyChannels, notifyOnSuccess, panelLink } from "./notify";
 import { renderMatch, runMatch } from "./pipeline";
@@ -183,7 +183,7 @@ async function notifySuccess(matchId: string) {
 /**
  * Instagram, em paralelo com as partidas (só rede, não pesa):
  *   - a cada minuto: eventos do webhook que falharam ou ficaram para trás
- *   - a cada 6 h: renova o token de acesso antes de vencer
+ *   - a cada 6 h: confere se o acesso vai vencer (o login unificado não precisa de renovação)
  *   - a cada hora: confere se alguns participantes ainda seguem o perfil (aos poucos)
  */
 let igBusy = false;
@@ -202,7 +202,7 @@ async function instagramTick() {
 
     if (Date.now() - lastTokenCheck >= TOKEN_CHECK_MS) {
       lastTokenCheck = Date.now();
-      for (const w of await refreshTokens(db)) {
+      for (const w of await checkConnections(db)) {
         await log("warn", w);
         await notify(`⚠️ Follower Arena: ${w}${panelLink("/instagram/configuracoes")}`);
       }

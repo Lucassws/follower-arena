@@ -261,7 +261,8 @@ export interface InstagramCredentialsRow {
   username: string;
   access_token: string;
   scopes: string[];
-  expires_at: string;
+  /** Vazio = não vence (login unificado com validade "Nunca"). */
+  expires_at: string | null;
   refreshed_at: string;
   created_at: string;
   updated_at: string;
@@ -340,7 +341,7 @@ export type Database = {
       worker_status: Table<WorkerStatusRow, Insertable<WorkerStatusRow, "worker_id" | "hostname">>;
       instagram_credentials: Table<
         InstagramCredentialsRow,
-        Insertable<InstagramCredentialsRow, "social_account_id" | "ig_user_id" | "username" | "access_token" | "expires_at">
+        Insertable<InstagramCredentialsRow, "social_account_id" | "ig_user_id" | "username" | "access_token">
       >;
       instagram_events: Table<
         InstagramEventRow,

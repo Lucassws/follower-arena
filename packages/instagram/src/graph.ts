@@ -1,17 +1,23 @@
 /**
- * Chamadas à API oficial do Instagram (API do Instagram com login do Instagram).
+ * Chamadas à API oficial do Instagram, no modelo "API do Instagram com login unificado"
+ * (o único disponível para apps novos da Meta desde o fim de outubro de 2026).
+ *
+ * - O login passa pelo facebook.com com o `config_id` da configuração criada no painel da Meta.
+ * - O token é um "token de usuário do sistema" (SUAT) do portfólio empresarial: não precisa
+ *   renovar a cada 60 dias. Se a configuração tiver validade, o painel avisa antes de vencer.
+ * - Todas as chamadas vão para graph.facebook.com (graph.instagram.com não aceita esse token).
+ *
  * Só servidor: usa o segredo do app e o token de acesso.
  */
 
 export const GRAPH_VERSION = process.env.INSTAGRAM_GRAPH_VERSION || "v27.0";
-const GRAPH = "https://graph.instagram.com";
+const GRAPH = "https://graph.facebook.com";
 
-/** Permissões pedidas no login (são as que precisam de aprovação da Meta). */
-export const SCOPES = [
-  "instagram_business_basic",
-  "instagram_business_manage_messages",
-  "instagram_business_manage_comments",
-] as const;
+/**
+ * Permissões que o sistema usa (definidas na configuração do login no painel da Meta, não na URL).
+ * Ficam registradas junto com a conexão, para conferência.
+ */
+export const SCOPES = ["instagram_basic", "instagram_manage_messages", "instagram_manage_comments"] as const;
 
 /** Campos do webhook assinados pela conta. */
 export const WEBHOOK_FIELDS = ["comments", "messages"] as const;
@@ -27,7 +33,7 @@ export class InstagramApiError extends Error {
     this.name = "InstagramApiError";
   }
 
-  /** Token inválido/expirado (precisa reconectar no painel). */
+  /** Token inválido/expirado/removido (precisa reconectar no painel). */
   get isAuthError() {
     return this.code === 190 || this.status === 401;
   }
@@ -44,82 +50,74 @@ async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 const qs = (params: Record<string, string>) => new URLSearchParams(params).toString();
+const api = (path: string, params: Record<string, string> = {}) =>
+  `${GRAPH}/${GRAPH_VERSION}/${path}${Object.keys(params).length ? `?${qs(params)}` : ""}`;
 
 // -----------------------------------------------------------------------------
-// Login (OAuth)
+// Login
 // -----------------------------------------------------------------------------
-export function authorizeUrl(opts: { appId: string; redirectUri: string; state: string }): string {
-  return `https://www.instagram.com/oauth/authorize?${qs({
+export function authorizeUrl(opts: { appId: string; configId: string; redirectUri: string; state: string }): string {
+  return `https://www.facebook.com/dialog/oauth?${qs({
     client_id: opts.appId,
+    config_id: opts.configId,
     redirect_uri: opts.redirectUri,
     response_type: "code",
-    scope: SCOPES.join(","),
     state: opts.state,
   })}`;
 }
 
-/** Troca o código do login por um token curto (1 h). */
+/** Troca o código do login pelo token de acesso (no servidor, com o segredo do app). */
 export async function exchangeCode(opts: {
   appId: string;
   appSecret: string;
   redirectUri: string;
   code: string;
-}): Promise<{ accessToken: string; userId: string; permissions: string[] }> {
-  const body = await call<{
-    access_token?: string;
-    user_id?: string | number;
-    permissions?: string[] | string;
-    data?: { access_token: string; user_id: string | number; permissions?: string[] | string }[];
-  }>("https://api.instagram.com/oauth/access_token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: qs({
+}): Promise<{ accessToken: string; expiresIn: number | null }> {
+  const body = await call<{ access_token?: string; expires_in?: number }>(
+    api("oauth/access_token", {
       client_id: opts.appId,
       client_secret: opts.appSecret,
-      grant_type: "authorization_code",
       redirect_uri: opts.redirectUri,
       code: opts.code.replace(/#_$/, ""),
     }),
+  );
+  if (!body.access_token) throw new Error("A Meta não devolveu o token de acesso");
+  // Sem expires_in (ou 0) = a configuração foi criada com validade "Nunca"
+  return { accessToken: body.access_token, expiresIn: body.expires_in ? Number(body.expires_in) : null };
+}
+
+/**
+ * Contas do Instagram que o cliente compartilhou no login. Com este token, "/me" é o usuário do
+ * sistema da Meta, não o perfil do Instagram: o ID do perfil vem daqui.
+ */
+export async function getAssignedAccounts(token: string): Promise<{ igUserId: string; username: string }[]> {
+  const out: { igUserId: string; username: string }[] = [];
+  let url: string | undefined = api("me/assigned_instagram_accounts", { fields: "id,username", access_token: token });
+  for (let page = 0; url && page < 10; page++) {
+    const body: { data?: { id: string; username?: string }[]; paging?: { next?: string } } = await call(url);
+    for (const a of body.data ?? []) out.push({ igUserId: String(a.id), username: a.username ?? "" });
+    url = body.paging?.next;
+  }
+  return out;
+}
+
+/** Nome de exibição do perfil (opcional: se falhar, fica sem nome). */
+export async function getAccountName(token: string, igUserId: string): Promise<string | null> {
+  try {
+    const me = await call<{ name?: string }>(api(encodeURIComponent(igUserId), { fields: "name", access_token: token }));
+    return me.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Liga os webhooks (comentários e mensagens) para esta conta do Instagram. */
+export async function subscribeWebhooks(token: string, igUserId: string): Promise<void> {
+  await call(api(`${encodeURIComponent(igUserId)}/subscribed_apps`), {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: qs({ subscribed_fields: WEBHOOK_FIELDS.join(","), access_token: token }),
   });
-  const d = body.data?.[0] ?? body;
-  if (!d.access_token) throw new Error("O Instagram não devolveu o token de acesso");
-  const perms = d.permissions ?? [];
-  return {
-    accessToken: d.access_token,
-    userId: String(d.user_id ?? ""),
-    permissions: Array.isArray(perms) ? perms : perms.split(",").filter(Boolean),
-  };
-}
-
-/** Token curto → token longo (60 dias). */
-export async function longLivedToken(appSecret: string, shortToken: string) {
-  const body = await call<{ access_token: string; expires_in: number }>(
-    `${GRAPH}/access_token?${qs({ grant_type: "ig_exchange_token", client_secret: appSecret, access_token: shortToken })}`,
-  );
-  return { accessToken: body.access_token, expiresIn: body.expires_in };
-}
-
-/** Renova o token longo (precisa ter mais de 24 h e não ter expirado). Mais 60 dias. */
-export async function refreshLongLivedToken(token: string) {
-  const body = await call<{ access_token: string; expires_in: number }>(
-    `${GRAPH}/refresh_access_token?${qs({ grant_type: "ig_refresh_token", access_token: token })}`,
-  );
-  return { accessToken: body.access_token, expiresIn: body.expires_in };
-}
-
-export async function getMe(token: string): Promise<{ igUserId: string; username: string; name: string | null }> {
-  const me = await call<{ id: string; user_id?: string | number; username: string; name?: string }>(
-    `${GRAPH}/${GRAPH_VERSION}/me?${qs({ fields: "user_id,username,name", access_token: token })}`,
-  );
-  return { igUserId: String(me.user_id ?? me.id), username: me.username, name: me.name ?? null };
-}
-
-/** Liga os webhooks (comentários e mensagens) para esta conta. */
-export async function subscribeWebhooks(token: string): Promise<void> {
-  await call(
-    `${GRAPH}/${GRAPH_VERSION}/me/subscribed_apps?${qs({ subscribed_fields: WEBHOOK_FIELDS.join(","), access_token: token })}`,
-    { method: "POST" },
-  );
 }
 
 // -----------------------------------------------------------------------------
@@ -142,11 +140,12 @@ export interface InstagramApi {
   getProfile(userId: string): Promise<UserProfile>;
 }
 
-export function instagramApi(token: string): InstagramApi {
+/** API em nome da conta `igUserId` (o perfil do Instagram conectado). */
+export function instagramApi(token: string, igUserId: string): InstagramApi {
   const send = (recipient: Record<string, string>, text: string) =>
-    call(`${GRAPH}/${GRAPH_VERSION}/me/messages?${qs({ access_token: token })}`, {
+    call(api(`${encodeURIComponent(igUserId)}/messages`), {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ recipient, message: { text } }),
     }).then(() => undefined);
 
@@ -155,10 +154,10 @@ export function instagramApi(token: string): InstagramApi {
     sendMessage: (userId, text) => send({ id: userId }, text),
     async getProfile(userId) {
       const p = await call<{ username: string; name?: string; profile_pic?: string; is_user_follow_business?: boolean }>(
-        `${GRAPH}/${GRAPH_VERSION}/${encodeURIComponent(userId)}?${qs({
+        api(encodeURIComponent(userId), {
           fields: "username,name,profile_pic,is_user_follow_business",
           access_token: token,
-        })}`,
+        }),
       );
       return {
         username: p.username,

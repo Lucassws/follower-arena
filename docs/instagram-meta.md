@@ -6,8 +6,13 @@ Este guia leva do zero até a inscrição funcionando com qualquer pessoa:
 comenta ARENA ──► recebe um direct ──► responde ──► confere se segue ──► entra com foto e nome
 ```
 
-Tudo usa a **API oficial do Instagram (com login do Instagram)**. O sistema não pede senha e não faz scraping.
+Tudo usa a **API oficial do Instagram com login unificado** da Meta. O sistema não pede senha e não faz scraping.
 
+> **Atualizado em dezembro de 2026.** Desde o fim de outubro de 2026, apps novos da Meta não podem mais usar o
+> "login do Instagram". Eles usam o **login unificado**, que é o que este guia descreve. Se uma tela disser
+> "A configuração da API com login do Instagram não está disponível para apps mais recentes", está tudo certo:
+> siga em frente pelo login unificado.
+>
 > Os nomes dos menus mudam de vez em quando no painel da Meta. Se algo estiver com outro nome, procure pela
 > palavra-chave entre aspas.
 
@@ -20,38 +25,52 @@ Tudo usa a **API oficial do Instagram (com login do Instagram)**. O sistema não
    avisos de comentário.
 2. **Liberar o acesso às mensagens.** No app do Instagram: Configurações → "Mensagens e respostas aos stories"
    → "Ferramentas conectadas" → ligue **"Permitir acesso a mensagens"**. Sem isso o direct automático não sai.
-3. **Painel publicado com https.** A Meta só fala com endereços públicos, então `localhost` não serve. Publique o
-   painel (`apps/web`), por exemplo na Vercel, com as mesmas variáveis do `.env`. Anote o endereço, que vai ser o
-   `PANEL_URL` (ex.: `https://arena-painel.vercel.app`).
-4. **Banco atualizado.** Rode a migration `20261205000006_instagram.sql` no SQL Editor do Supabase.
+3. **Painel publicado com https** (Etapa 6 do `COMECE-AQUI.md`). Anote o endereço: ele é o `PANEL_URL`
+   (ex.: `https://follower-arena-xyz.vercel.app`).
+4. **Banco atualizado.** Rode no SQL Editor do Supabase todas as migrations, até a
+   `20261205000009_unified_login.sql`.
+5. **Portfólio empresarial.** O login unificado só aparece em apps ligados a um portfólio empresarial da Meta.
+   Ele é criado junto com o app. Contas do Facebook muito novas precisam esperar algumas horas para conseguir
+   criar um.
 
-## Parte 2: criar o app na Meta
+## Parte 2: criar o app e a configuração do login
 
-1. Entre em **developers.facebook.com** com seu Facebook. Na primeira vez, clique em "Começar" para virar
-   desenvolvedor.
-2. **Meus apps → Criar app.**
-   - Caso de uso: **"Gerenciar mensagens e conteúdo no Instagram"** (API do Instagram).
-   - Tipo: **Empresa**.
-   - Nome: algo como "Arena @seu_perfil". Esse nome aparece para quem faz login, então evite nomes de marcas que
-     não são suas.
-3. No app criado, abra **"Configuração da API com login do Instagram"**:
-   - Copie o **ID do app do Instagram** para `INSTAGRAM_APP_ID` e a **chave secreta do app do Instagram** para
-     `INSTAGRAM_APP_SECRET`. São os dados do *Instagram*, não os do app do Facebook que aparecem no topo.
-   - Em **"Configurar o login comercial do Instagram"**, adicione a URL de redirecionamento:
-     `https://SEU-PAINEL/api/instagram/callback`
-4. Invente uma senha qualquer (ex.: `arena-7f3k9q2m`) e coloque em `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`.
-5. Preencha `PANEL_URL` e coloque as quatro variáveis **também na hospedagem do painel** (na Vercel: Settings →
-   Environment Variables), depois faça um novo deploy.
+1. Entre em **developers.facebook.com** com seu Facebook → **Meus apps → Criar app**.
+   - Caso de uso: **"Gerenciar mensagens e conteúdo no Instagram"**.
+   - Portfólio empresarial: escolha o seu ou crie um.
+   - Nome: algo como "Arena @seu_perfil". Esse nome aparece no login, então evite marcas que não são suas.
+2. **Pegue o ID e a chave secreta do app:** no menu da esquerda, **Configurações do app → Básico**.
+   - **ID do app** → vai em `INSTAGRAM_APP_ID` (é o mesmo número que aparece no endereço da página).
+   - **Chave secreta do app** → clique em **Mostrar** → vai em `INSTAGRAM_APP_SECRET`.
+3. **Crie a configuração do login:** **Casos de uso** → "Gerenciar mensagens e conteúdo no Instagram" →
+   **Personalizar** → no menu do caso de uso, **"Configuração da API com login unificado"** →
+   **1. Configure seu app** → **Criar nova configuração**:
+   - **Variação de login:** Geral.
+   - **Token de acesso:** Token de acesso do usuário do sistema (SUAT).
+   - **Expiração:** **Nunca** (assim o acesso não vence e você não precisa reconectar).
+   - **Ativos:** só a **conta do Instagram** (a conta de anúncios não é necessária).
+   - **Permissões:** o sistema precisa de `instagram_basic`, `instagram_manage_messages` e
+     `instagram_manage_comments`. Se der para tirar as outras (`ads_management`, `ads_read`,
+     `instagram_content_publish`), tire: menos permissões deixam a aprovação mais simples. Se não der, pode deixar.
+   - Salve. Aparece o **ID da configuração** → vai em `INSTAGRAM_LOGIN_CONFIG_ID`.
+4. Ainda nessa tela, em **URL de redirecionamento → Registrar um novo URL de redirecionamento**, cole e salve:
+   `https://SEU-PAINEL/api/instagram/callback`
+5. Invente uma senha qualquer, sem espaços (ex.: `arena-7f3k9q2m`), e coloque em
+   `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`.
+6. Coloque as **quatro** variáveis (`INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_LOGIN_CONFIG_ID`,
+   `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`) **no `.env` do PC e na Vercel** (Settings → Environment Variables: a chave
+   secreta e a senha do webhook como **Secret**, os dois IDs como **Config**). Depois faça **Redeploy** na Vercel.
 
 ## Parte 3: webhooks (por onde chegam comentários e mensagens)
 
-1. Ainda em "Configuração da API com login do Instagram" → **"Configurar webhooks"**:
-   - URL de callback: `https://SEU-PAINEL/api/instagram/webhook`
-   - Token de verificação: o mesmo valor de `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`.
-   - Clique em **Verificar e salvar**. Se der erro, confira se o deploy já tem as variáveis.
+1. Na mesma página do login unificado → **3. Configurar webhooks**:
+   - **URL de callback:** `https://SEU-PAINEL/api/instagram/webhook`
+   - **Token de verificação:** o mesmo valor de `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`.
+   - Clique em **Verificar e salvar**. Se der erro, confira se o Redeploy já terminou com as variáveis novas.
 2. Na lista de campos, assine **`comments`** e **`messages`**.
 
-O painel mostra esses dados em **Configurações → Conexão com o Instagram → "Dados para o painel da Meta"**.
+O painel mostra esses endereços prontos para copiar em **Configurações → Conexão com o Instagram → "Dados para o
+painel da Meta"**. Quando você conectar a conta (Parte 4), o sistema liga os webhooks do seu perfil sozinho.
 
 ## Parte 4: conectar e testar (modo de desenvolvimento)
 
@@ -63,8 +82,8 @@ no app. Para testar:
    - uma **segunda conta** sua (pessoal), que vai fazer o papel de seguidor.
 2. Em cada uma dessas contas, aceite o convite no Instagram: Configurações → "Apps e sites" → **"Convites de
    testador"**. No celular às vezes não aparece; pelo instagram.com no computador costuma funcionar.
-3. No painel: **Configurações → Conectar Instagram** → faça login com a conta profissional e aceite as
-   permissões. Ao voltar, aparece "Conectado" com a data em que o acesso vence. Ele se renova sozinho pelo worker.
+3. No painel: **Configurações → Conectar Instagram**. Abre o login da Meta: entre, **selecione o seu perfil do
+   Instagram** quando ela pedir e aceite. Ao voltar, aparece **"Conectado"** e "Acesso vale até: Não vence".
 4. Com a segunda conta, siga o perfil, comente **ARENA** num post e responda o direct que chegar.
 5. No painel, em **Inscrições**, a linha deve passar por "Direct enviado" e depois "Confirmado". A pessoa aparece em
    **Participantes** com foto.
@@ -77,9 +96,12 @@ Para funcionar com **qualquer** seguidor, as três permissões precisam de **Ace
 
 | Permissão | Para que o sistema usa |
 |---|---|
-| `instagram_business_basic` | Ler a própria conta (nome, ID) e o perfil de quem responde o direct |
-| `instagram_business_manage_comments` | Receber os comentários com a palavra-chave e responder por direct (resposta privada) |
-| `instagram_business_manage_messages` | Receber a resposta da pessoa e mandar a confirmação |
+| `instagram_basic` | Ler a própria conta (nome, ID) e o perfil de quem responde o direct |
+| `instagram_manage_comments` | Receber os comentários com a palavra-chave e responder por direct (resposta privada) |
+| `instagram_manage_messages` | Receber a resposta da pessoa e mandar a confirmação |
+
+Se a configuração do login pediu outras permissões (`ads_*`, `instagram_content_publish`), **não peça** Acesso
+avançado para elas: o sistema não usa.
 
 ### 5.1 Arrumar a casa (Configurações do app → Básico)
 
@@ -88,16 +110,16 @@ Para funcionar com **qualquer** seguidor, as três permissões precisam de **Ace
 - **Instruções de exclusão de dados:** use a mesma URL. A seção "Como sair e apagar seus dados" explica como pedir:
   mandar SAIR no direct, ou pedir a exclusão completa.
 - **Ícone do app** (1024×1024), **categoria** (ex.: "Entretenimento") e **e-mail de contato**.
-- **Verificação da empresa** (Configurações → Verificação): a Meta costuma exigir antes de liberar o Acesso
-  avançado. Como pessoa física (MEI/CPF), siga o que o painel pedir: documentos, domínio ou telefone.
+- **Verificação da empresa** (Painel → "Verificação da empresa"): a Meta exige para o uso em produção. Como pessoa
+  física (MEI/CPF), siga o que o painel pedir: documentos, domínio ou telefone.
 
 ### 5.2 Gravar os vídeos (um por permissão)
 
 A Meta quer ver a permissão sendo usada do começo ao fim. Grave a tela em inglês ou com legendas, sem cortes no
 meio do fluxo, com 1 a 3 min cada. Pode ser o mesmo vídeo para as três, se mostrar tudo:
 
-1. Abrir o painel → Configurações → **Conectar Instagram** → tela de login da Meta → permissões aceitas →
-   "Conectado". Isso cobre a permissão *basic*.
+1. Abrir o painel → Configurações → **Conectar Instagram** → tela de login da Meta → perfil selecionado e
+   permissões aceitas → "Conectado". Isso cobre a permissão *basic*.
 2. No celular (conta testadora): comentar **ARENA** num post → o direct automático chegando. Isso cobre
    *manage_comments*.
 3. Responder o direct → mensagem de confirmação chegando → no painel, a pessoa aparecendo em Inscrições
@@ -109,21 +131,21 @@ meio do fluxo, com 1 a 3 min cada. Pode ser o mesmo vídeo para as três, se mos
 
 Os analistas leem em inglês. Sugestões:
 
-**instagram_business_basic**
+**instagram_basic**
 > Our app runs a daily animated "arena" game on our own Instagram professional account. Followers who opt in appear
-> as balls with their profile picture and username in a video we publish. We use instagram_business_basic to
-> identify our connected account and, only after a user sends us a message, to read that user's username, name,
-> profile picture and whether they follow our account (the entry rule). We store a small copy of the profile picture
-> to render the video. Users can leave at any time by sending "SAIR" (Portuguese for "leave"), and request deletion
-> as described in our privacy policy.
+> as balls with their profile picture and username in a video we publish. We use instagram_basic to identify our
+> connected account and, only after a user sends us a message, to read that user's username, name, profile picture
+> and whether they follow our account (the entry rule). We store a small copy of the profile picture to render the
+> video. Users can leave at any time by sending "SAIR" (Portuguese for "leave"), and request deletion as described
+> in our privacy policy.
 
-**instagram_business_manage_comments**
+**instagram_manage_comments**
 > Users join the game by commenting a keyword (e.g. "ARENA") on our posts. We receive comment webhooks for our own
 > media and, when a comment contains the keyword, we send a single private reply to that commenter inviting them to
 > confirm by replying. We do not moderate, hide or delete comments, and we only act on comments that contain the
 > keyword.
 
-**instagram_business_manage_messages**
+**instagram_manage_messages**
 > After the private reply, the user replies in Direct to confirm participation. We receive that message via webhook,
 > confirm the entry and reply with a confirmation (or ask them to follow us first). We only send messages inside the
 > 24-hour window opened by the user, at most one invitation per user per 24 hours. Any other conversation is ignored
@@ -158,8 +180,8 @@ Os analistas leem em inglês. Sugestões:
   mensagem tem a palavra-chave.
 - **SAIR** no direct tira a pessoa da arena para sempre, até ela pedir para voltar. Em Participantes, o botão
   "Apagar dados desta pessoa" atende a pedidos de exclusão (LGPD).
-- O acesso vale 60 dias e o worker renova sozinho. Se vencer, você recebe um aviso no celular e reconecta em
-  Configurações.
+- Com a configuração "Expiração: Nunca", o acesso não vence. Se a Meta recusar o acesso (app removido, perfil
+  movido para outro portfólio), você recebe um aviso no celular e reconecta em Configurações.
 - Uma vez por semana, cada participante é reconferido: quem deixou de seguir fica inativo, e quem voltou a seguir é
   reativado.
 
@@ -167,9 +189,12 @@ Os analistas leem em inglês. Sugestões:
 
 | Sintoma | Causa provável |
 |---|---|
-| "Verificar e salvar" do webhook falha | Deploy sem `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`/`INSTAGRAM_APP_SECRET`, ou URL errada |
+| Não aparece "Configuração da API com login unificado" | O app não está ligado a um portfólio empresarial |
+| "Verificar e salvar" do webhook falha | Deploy sem `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`/`INSTAGRAM_APP_SECRET` (faltou o Redeploy), ou URL errada |
+| Erro de "redirect_uri" ao conectar | A URL de redirecionamento não foi registrada na configuração (Parte 2, item 4), ou o `PANEL_URL` está diferente |
+| "Nenhum perfil do Instagram foi compartilhado" ao conectar | No login da Meta, o perfil não foi selecionado. Clique em Reconectar e selecione o perfil |
 | Comentário não aparece em Inscrições | Conta privada; campo `comments` não assinado; em desenvolvimento, quem comentou não é testador; o comentário não tem a palavra exata |
 | Inscrição fica em "Falhou" | Veja o erro na linha. "Permitir acesso a mensagens" desligado no Instagram é o mais comum |
 | Respondeu o direct e nada aconteceu | Campo `messages` não assinado, ou a pessoa respondeu depois de 30 dias (comente de novo) |
-| "Acesso expirado" em Configurações | Senha do Instagram trocada ou app removido nas configurações da conta. Clique em Reconectar |
+| "Acesso expirado" em Configurações | App removido do portfólio, perfil movido para outro portfólio, ou configuração com validade. Clique em Reconectar |
 | Pessoa sem foto na arena | A foto falhou ao baixar. A reverificação semanal tenta de novo; até lá aparece a bolinha com a inicial |

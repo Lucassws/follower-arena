@@ -127,7 +127,7 @@ O painel só pode ter **você** como usuário.
 
 ### 2.3 Criar as tabelas (rodar as "migrations")
 
-São 8 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
+São 9 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
 `supabase\migrations`. Rode **um por vez, nesta ordem**:
 
 1. `20261205000001_initial_schema.sql`
@@ -138,6 +138,7 @@ São 8 arquivos com as instruções que montam o banco. Eles estão na pasta do 
 6. `20261205000006_instagram.sql`
 7. `20261205000007_service_role_grants.sql` (libera o acesso do servidor; sem ele aparece "permission denied")
 8. `20261205000008_reset_seed_data.sql` (permite apagar os dados de teste, Etapa 4.5)
+9. `20261205000009_unified_login.sql` (login unificado da Meta, Etapa 7)
 
 Para **cada** arquivo:
 
@@ -304,7 +305,8 @@ A Vercel (Etapa 6) publica o painel a partir do GitHub. O repositório vai ser *
 6. Abra esse endereço e entre com seu e-mail e senha. Abra também `SEU-ENDEREÇO/privacidade`: deve mostrar a
    política de privacidade (a Meta exige essa página).
 7. Coloque o endereço no `.env` do PC: `notepad .env`, ache a linha `# PANEL_URL=...`, **apague o `#`** e
-   troque pelo seu endereço (sem `/` no final):
+   troque pelo seu endereço (sem `/` no final). **Apague também o texto que vem depois do endereço**
+   (`(os avisos trazem o link da partida)`): a linha tem que terminar no endereço:
 
    ```
    PANEL_URL=https://follower-arena-abc.vercel.app
@@ -328,26 +330,32 @@ O guia detalhado é o arquivo [`instagram-meta.md`](instagram-meta.md) (na mesma
    - Conta **profissional** (Criador ou Empresa) e **pública**.
    - Configurações → Mensagens e respostas aos stories → Ferramentas conectadas → **Permitir acesso a
      mensagens** ligado.
-2. **Parte 2 (em developers.facebook.com):** crie o app e copie **o ID e a chave secreta do app do
-   Instagram**. Atenção: são os da seção **"Configuração da API com login do Instagram"**, não os números do topo
-   da página (esses são do Facebook e não funcionam).
-3. **Invente** a senha do webhook: qualquer texto sem espaços, por exemplo `arena-7f3k9q2m`.
-4. Coloque os 3 valores **em dois lugares**:
+2. **Parte 2 (em developers.facebook.com):** a Meta agora usa o **login unificado** (se aparecer "a configuração
+   da API com login do Instagram não está disponível para apps mais recentes", é normal). Você vai anotar **3
+   valores**:
+   - **ID do app** e **Chave secreta do app**: em **Configurações do app → Básico**;
+   - **ID da configuração**: aparece depois que você cria a configuração do login (Parte 2, item 3 do guia da
+     Meta; escolha **Expiração: Nunca**).
+3. Na mesma tela da configuração, registre a **URL de redirecionamento**:
+   `https://SEU-PAINEL/api/instagram/callback`
+4. **Invente** a senha do webhook: qualquer texto sem espaços, por exemplo `arena-7f3k9q2m`.
+5. Coloque os 4 valores **em dois lugares**:
    - no `.env` do PC (`notepad .env`):
 
      ```
-     INSTAGRAM_APP_ID=(ID do app do Instagram)
-     INSTAGRAM_APP_SECRET=(chave secreta do app do Instagram)
+     INSTAGRAM_APP_ID=(ID do app)
+     INSTAGRAM_APP_SECRET=(chave secreta do app)
+     INSTAGRAM_LOGIN_CONFIG_ID=(ID da configuração)
      INSTAGRAM_WEBHOOK_VERIFY_TOKEN=arena-7f3k9q2m
      ```
 
-   - na Vercel, em **Settings → Environment Variables**, com os mesmos nomes.
-5. **Faça o Redeploy na Vercel** (veja o quadro no fim da Etapa 6). **Sem isso o passo seguinte falha.**
-6. Na Meta, a URL de redirecionamento é `https://SEU-PAINEL/api/instagram/callback` (Parte 2, item 3).
-7. **Parte 3 (webhooks):** URL `https://SEU-PAINEL/api/instagram/webhook` + a senha inventada →
-   **Verificar e salvar** → assine `comments` e `messages`.
-   No seu painel, em **Configurações → Conexão com o Instagram → "Dados para o painel da Meta"**, esses
-   endereços aparecem prontos para copiar.
+   - na Vercel, em **Settings → Environment Variables**, com os mesmos nomes (a chave secreta e a senha do
+     webhook como **Secret**; os dois IDs como **Config**).
+6. **Faça o Redeploy na Vercel** (veja o quadro no fim da Etapa 6). **Sem isso o passo seguinte falha.**
+7. **Parte 3 (webhooks):** na mesma página do login unificado, item **3. Configurar webhooks**: URL
+   `https://SEU-PAINEL/api/instagram/webhook` + a senha inventada → **Verificar e salvar** → assine `comments`
+   e `messages`. No seu painel, em **Configurações → Conexão com o Instagram → "Dados para o painel da Meta"**,
+   esses endereços aparecem prontos para copiar.
 8. **Parte 4 (teste):** adicione você e uma **segunda conta sua** como testadores, aceite os convites, clique em
    **Conectar Instagram** no painel e faça o teste: com a segunda conta, siga o perfil, comente **ARENA** num
    post e responda o direct.

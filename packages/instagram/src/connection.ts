@@ -1,21 +1,16 @@
 /**
- * Conexão da conta: login (OAuth), renovação do token e reverificação de quem segue.
+ * Conexão da conta: login unificado da Meta, aviso de vencimento e reverificação de quem segue.
  */
 import type { ServiceClient } from "@follower-arena/database/server";
-import {
-  exchangeCode,
-  getMe,
-  InstagramApiError,
-  instagramApi,
-  longLivedToken,
-  refreshLongLivedToken,
-  subscribeWebhooks,
-} from "./graph";
+import { exchangeCode, getAccountName, getAssignedAccounts, InstagramApiError, instagramApi, SCOPES, subscribeWebhooks } from "./graph";
 import { supabaseStore } from "./store";
 
 export interface InstagramAppConfig {
+  /** ID e chave secreta do app da Meta (Configurações do app → Básico). */
   appId: string;
   appSecret: string;
+  /** ID da configuração do login unificado (Casos de uso → API do Instagram → login unificado). */
+  configId: string;
   verifyToken: string;
   /** Endereço público do painel (https://...), base do redirect do login. */
   panelUrl: string;
@@ -26,6 +21,7 @@ export function instagramConfig(): { config: InstagramAppConfig | null; missing:
   const env = {
     INSTAGRAM_APP_ID: process.env.INSTAGRAM_APP_ID,
     INSTAGRAM_APP_SECRET: process.env.INSTAGRAM_APP_SECRET,
+    INSTAGRAM_LOGIN_CONFIG_ID: process.env.INSTAGRAM_LOGIN_CONFIG_ID,
     INSTAGRAM_WEBHOOK_VERIFY_TOKEN: process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
     PANEL_URL: process.env.PANEL_URL,
   };
@@ -37,6 +33,7 @@ export function instagramConfig(): { config: InstagramAppConfig | null; missing:
     config: {
       appId: env.INSTAGRAM_APP_ID!,
       appSecret: env.INSTAGRAM_APP_SECRET!,
+      configId: env.INSTAGRAM_LOGIN_CONFIG_ID!.trim(),
       verifyToken: env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN!,
       panelUrl: env.PANEL_URL!.replace(/\/+$/, ""),
     },
@@ -46,18 +43,26 @@ export function instagramConfig(): { config: InstagramAppConfig | null; missing:
 
 export const redirectUri = (cfg: InstagramAppConfig) => `${cfg.panelUrl}/api/instagram/callback`;
 
-/** Conclui o login: token longo, dados da conta, webhooks ligados, tudo salvo. */
+/** Conclui o login: token, conta do Instagram compartilhada, webhooks ligados, tudo salvo. */
 export async function completeConnection(
   db: ServiceClient,
   cfg: InstagramAppConfig,
   accountId: string,
   code: string,
 ): Promise<{ username: string }> {
-  const short = await exchangeCode({ appId: cfg.appId, appSecret: cfg.appSecret, redirectUri: redirectUri(cfg), code });
-  const long = await longLivedToken(cfg.appSecret, short.accessToken);
-  const me = await getMe(long.accessToken);
-  await subscribeWebhooks(long.accessToken);
-  const expiresAt = new Date(Date.now() + long.expiresIn * 1000).toISOString();
+  const token = await exchangeCode({ appId: cfg.appId, appSecret: cfg.appSecret, redirectUri: redirectUri(cfg), code });
+  const accounts = await getAssignedAccounts(token.accessToken);
+  if (!accounts.length) {
+    throw new Error(
+      "Nenhum perfil do Instagram foi compartilhado no login. Conecte de novo e, na tela da Meta, selecione o seu perfil.",
+    );
+  }
+  // Se o login compartilhou mais de um perfil, fica com o que já estava ligado a esta arena
+  const { data: current } = await db.from("social_accounts").select("external_account_id").eq("id", accountId).maybeSingle();
+  const picked = accounts.find((a) => a.igUserId === current?.external_account_id) ?? accounts[0]!;
+  const me = { ...picked, name: await getAccountName(token.accessToken, picked.igUserId) };
+  await subscribeWebhooks(token.accessToken, me.igUserId);
+  const expiresAt = token.expiresIn ? new Date(Date.now() + token.expiresIn * 1000).toISOString() : null;
 
   // A mesma conta do Instagram não pode estar ligada a duas arenas
   await db.from("instagram_credentials").delete().eq("ig_user_id", me.igUserId).neq("social_account_id", accountId);
@@ -66,8 +71,8 @@ export async function completeConnection(
     social_account_id: accountId,
     ig_user_id: me.igUserId,
     username: me.username,
-    access_token: long.accessToken,
-    scopes: short.permissions,
+    access_token: token.accessToken,
+    scopes: [...SCOPES],
     expires_at: expiresAt,
     refreshed_at: new Date().toISOString(),
   });
@@ -99,42 +104,29 @@ export async function disconnect(db: ServiceClient, accountId: string) {
 const DAY = 86_400_000;
 
 /**
- * Renova tokens que vencem em menos de 20 dias (o token dura 60 e só pode ser renovado
- * depois de 24 h). Devolve avisos para mandar ao celular.
+ * O token do login unificado não é renovado pelo sistema: se a configuração da Meta tiver
+ * validade "Nunca", ele não vence. Se tiver, avisa (no máximo uma vez por dia) quando faltar
+ * uma semana, e marca como expirado quando vencer. Devolve os avisos para mandar ao celular.
  */
-export async function refreshTokens(db: ServiceClient, now = new Date()): Promise<string[]> {
+export async function checkConnections(db: ServiceClient, now = new Date()): Promise<string[]> {
   const warnings: string[] = [];
   const { data, error } = await db.from("instagram_credentials").select("*");
   if (error) throw new Error(`Ler conexões: ${error.message}`);
 
   for (const c of data ?? []) {
-    const expires = new Date(c.expires_at).getTime();
-    if (expires <= now.getTime()) {
+    if (!c.expires_at) continue;
+    const left = new Date(c.expires_at).getTime() - now.getTime();
+    if (left <= 0) {
       await db.from("social_accounts").update({ connection_status: "expired" }).eq("id", c.social_account_id);
       warnings.push(`O acesso ao Instagram @${c.username} expirou. Conecte de novo em Configurações.`);
       continue;
     }
-    if (expires - now.getTime() > 20 * DAY) continue;
-    if (now.getTime() - new Date(c.refreshed_at).getTime() < DAY) continue;
-
-    try {
-      const r = await refreshLongLivedToken(c.access_token);
-      const expiresAt = new Date(now.getTime() + r.expiresIn * 1000).toISOString();
-      await db
-        .from("instagram_credentials")
-        .update({ access_token: r.accessToken, expires_at: expiresAt, refreshed_at: now.toISOString() })
-        .eq("social_account_id", c.social_account_id);
-      await db
-        .from("social_accounts")
-        .update({ token_expires_at: expiresAt, connection_status: "connected" })
-        .eq("id", c.social_account_id);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (err instanceof InstagramApiError && err.isAuthError) {
-        await db.from("social_accounts").update({ connection_status: "expired" }).eq("id", c.social_account_id);
-      }
-      warnings.push(`Não foi possível renovar o acesso ao Instagram @${c.username}: ${msg}`);
-    }
+    // refreshed_at guarda o último aviso, para não repetir o tempo todo
+    if (left > 7 * DAY || now.getTime() - new Date(c.refreshed_at).getTime() < DAY) continue;
+    await db.from("instagram_credentials").update({ refreshed_at: now.toISOString() }).eq("social_account_id", c.social_account_id);
+    warnings.push(
+      `O acesso ao Instagram @${c.username} vence em ${Math.ceil(left / DAY)} dia(s). Conecte de novo em Configurações (dica: na Meta, crie a configuração com validade "Nunca").`,
+    );
   }
   return warnings;
 }
@@ -149,13 +141,13 @@ export async function recheckFollowers(
 ): Promise<{ checked: number; left: number; back: number }> {
   const { limit = 60, everyDays = 7, now = new Date() } = opts;
   const out = { checked: 0, left: 0, back: 0 };
-  const { data: creds } = await db.from("instagram_credentials").select("social_account_id, access_token");
+  const { data: creds } = await db.from("instagram_credentials").select("social_account_id, access_token, ig_user_id");
   const store = supabaseStore(db);
   const cutoff = new Date(now.getTime() - everyDays * DAY).toISOString();
   const photoCutoff = new Date(now.getTime() - 30 * DAY).getTime();
 
   for (const c of creds ?? []) {
-    const api = instagramApi(c.access_token);
+    const api = instagramApi(c.access_token, c.ig_user_id);
     const { data: list } = await db
       .from("followers")
       .select("id, platform_user_id, username, status, avatar_path, avatar_updated_at")

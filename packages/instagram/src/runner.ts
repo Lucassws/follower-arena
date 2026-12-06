@@ -57,17 +57,17 @@ export async function processEvents(
   if (!events?.length) return summary;
 
   const store = supabaseStore(db);
-  const tokens = new Map<string, string | null>();
-  const tokenFor = async (accountId: string) => {
-    if (!tokens.has(accountId)) {
+  const creds = new Map<string, { token: string; igUserId: string } | null>();
+  const credsFor = async (accountId: string) => {
+    if (!creds.has(accountId)) {
       const { data } = await db
         .from("instagram_credentials")
-        .select("access_token")
+        .select("access_token, ig_user_id")
         .eq("social_account_id", accountId)
         .maybeSingle();
-      tokens.set(accountId, data?.access_token ?? null);
+      creds.set(accountId, data ? { token: data.access_token, igUserId: data.ig_user_id } : null);
     }
-    return tokens.get(accountId) ?? null;
+    return creds.get(accountId) ?? null;
   };
 
   for (const ev of events as InstagramEventRow[]) {
@@ -75,9 +75,9 @@ export async function processEvents(
     let ignored = false;
     let failure: string | undefined;
     try {
-      const token = await tokenFor(ev.social_account_id);
-      if (!token) throw new Error("Instagram não conectado (conecte em Configurações)");
-      const outcome = await handleEvent(ev as unknown as StoredEvent, store, instagramApi(token));
+      const c = await credsFor(ev.social_account_id);
+      if (!c) throw new Error("Instagram não conectado (conecte em Configurações)");
+      const outcome = await handleEvent(ev as unknown as StoredEvent, store, instagramApi(c.token, c.igUserId));
       ok = true;
       ignored = outcome === "ignored";
     } catch (err) {

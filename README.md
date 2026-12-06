@@ -43,7 +43,7 @@ follower-arena/
 │  ├─ shared/               Regras puras: snapshots, agenda/fuso, configurações, RNG, participantes fictícios
 │  ├─ game-engine/          Física da arena: determinística, sem dependências de navegador
 │  ├─ database/             Tipos do banco, cliente service role, scripts (seed, criar admin) e testes do schema
-│  └─ instagram/            API oficial do Instagram: login, webhook, fluxo de inscrição, renovação do token
+│  └─ instagram/            API oficial do Instagram (login unificado): login, webhook, fluxo de inscrição
 ├─ supabase/migrations/     Schema SQL (tabelas, constraints, triggers, RLS, storage, fila)
 ├─ docs/                    Guia do app da Meta (Instagram)
 ├─ scripts/windows/         Iniciar o worker junto com o Windows
@@ -255,8 +255,9 @@ Como funciona por dentro:
 - Eventos repetidos pela Meta são ignorados. Se algo falhar (ex.: Instagram fora do ar), o **worker** tenta de novo
   em 1, 5, 25 e 60 min.
 - A decisão (mandar direct, confirmar, pedir para seguir, ignorar) fica no banco, em funções testadas.
-- O token de acesso fica numa tabela que nem o painel consegue ler. O worker renova antes de vencer e avisa no
-  celular se não conseguir.
+- O login usa o **login unificado** da Meta (o único disponível para apps novos desde o fim de outubro de 2026).
+  O token de acesso fica numa tabela que nem o painel consegue ler. Com a configuração "Expiração: Nunca" ele não
+  vence; se a Meta recusar o acesso, o worker avisa no celular.
 - A cada hora o worker reconfere alguns participantes (cada um no máximo uma vez por semana): quem deixou de seguir
   fica inativo, e a foto é atualizada.
 
@@ -321,6 +322,7 @@ npm install
    6. `20261205000006_instagram.sql`
    7. `20261205000007_service_role_grants.sql`
    8. `20261205000008_reset_seed_data.sql`
+   9. `20261205000009_unified_login.sql`
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 
@@ -368,7 +370,7 @@ Acesse <http://localhost:3000>. O painel é responsivo e funciona no celular.
 npm test
 ```
 
-São 136 testes. Os do banco rodam as **migrations reais** num Postgres em memória (PGlite), sem Docker e
+São 144 testes. Os do banco rodam as **migrations reais** num Postgres em memória (PGlite), sem Docker e
 sem conta no Supabase. Eles cobrem:
 
 - Instagram: fluxo completo comentário → direct → confirmação, quem não segue, webhook repetido, anti-spam de

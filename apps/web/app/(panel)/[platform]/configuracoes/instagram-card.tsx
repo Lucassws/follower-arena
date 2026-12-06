@@ -37,7 +37,9 @@ export async function InstagramCard({
   const { config, missing } = instagramConfig();
   const status = STATUS[account.connection_status];
   const daysLeft = account.token_expires_at ? differenceInCalendarDays(new Date(account.token_expires_at), new Date()) : null;
-  const webhookUrl = `${config?.panelUrl ?? process.env.PANEL_URL ?? "https://SEU-PAINEL"}/api/instagram/webhook`;
+  const panelUrl = config?.panelUrl ?? process.env.PANEL_URL?.replace(/\/+$/, "") ?? "https://SEU-PAINEL";
+  const webhookUrl = `${panelUrl}/api/instagram/webhook`;
+  const callbackUrl = `${panelUrl}/api/instagram/callback`;
 
   const [{ data: last }, { count: pending }, { count: failed }] = await Promise.all([
     supabase
@@ -82,8 +84,9 @@ export async function InstagramCard({
         <div className="rounded-xl bg-amber-500/10 p-4 text-sm text-amber-200">
           <p className="font-medium">Falta configurar o app da Meta</p>
           <p className="mt-1 text-amber-200/80">
-            Preencha no <code>.env</code>: {missing.map((m) => <code key={m} className="mr-1">{m}</code>)}e reinicie o
-            painel. O passo a passo está em <code>docs/instagram-meta.md</code>.
+            Preencha no <code>.env</code> e nas variáveis da Vercel:{" "}
+            {missing.map((m) => <code key={m} className="mr-1">{m}</code>)}e publique de novo (Redeploy). O passo a passo
+            está em <code>docs/instagram-meta.md</code>.
           </p>
         </div>
       ) : (
@@ -96,8 +99,8 @@ export async function InstagramCard({
             <div className="flex justify-between gap-3">
               <dt className="text-ink-3">Acesso vale até</dt>
               <dd className="tabular">
-                {account.token_expires_at ? formatDateTime(account.token_expires_at, timezone) : "—"}
-                {daysLeft !== null && daysLeft >= 0 && <span className="text-ink-3"> ({daysLeft} dias, renova sozinho)</span>}
+                {account.token_expires_at ? formatDateTime(account.token_expires_at, timezone) : connected ? "Não vence" : "—"}
+                {daysLeft !== null && daysLeft >= 0 && <span className="text-ink-3"> ({daysLeft} dias)</span>}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
@@ -113,7 +116,7 @@ export async function InstagramCard({
           </dl>
 
           <div className="mt-4 flex flex-wrap items-start gap-2">
-            {/* Link comum (não <Link>): a rota redireciona para instagram.com */}
+            {/* Link comum (não <Link>): a rota redireciona para o login da Meta (facebook.com) */}
             <a href="/api/instagram/connect" className={buttonClass(connected ? "secondary" : "primary")}>
               {connected ? "Reconectar" : "Conectar Instagram"}
             </a>
@@ -128,8 +131,12 @@ export async function InstagramCard({
           </div>
 
           <details className="mt-4 rounded-xl bg-white/[0.03] p-3 text-xs text-ink-2">
-            <summary className="cursor-pointer text-ink">Dados para o painel da Meta (Webhooks)</summary>
+            <summary className="cursor-pointer text-ink">Dados para o painel da Meta</summary>
             <div className="mt-2 space-y-1.5">
+              <p>
+                URL de redirecionamento (na configuração do login unificado):{" "}
+                <code className="select-all break-all text-ink">{callbackUrl}</code>
+              </p>
               <p>
                 URL de callback: <code className="select-all break-all text-ink">{webhookUrl}</code>
               </p>

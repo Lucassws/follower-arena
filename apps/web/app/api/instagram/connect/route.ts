@@ -1,4 +1,4 @@
-/** Botão "Conectar Instagram": manda o admin para o login oficial do Instagram. */
+/** Botão "Conectar Instagram": manda o admin para o login oficial da Meta (login unificado). */
 import { randomBytes } from "node:crypto";
 import { authorizeUrl, instagramConfig, redirectUri } from "@follower-arena/instagram";
 import { NextResponse, type NextRequest } from "next/server";
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   }
 
   const state = randomBytes(24).toString("hex");
-  const res = NextResponse.redirect(authorizeUrl({ appId: config.appId, redirectUri: redirectUri(config), state }));
+  const res = NextResponse.redirect(authorizeUrl({ appId: config.appId, configId: config.configId, redirectUri: redirectUri(config), state }));
   res.cookies.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     secure: config.panelUrl.startsWith("https://"),
