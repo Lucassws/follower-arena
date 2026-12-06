@@ -3,14 +3,19 @@
  *
  * Mecânica:
  *   - Bolinhas vagam sozinhas, colidem e quicam dentro de uma arena circular.
+ *   - Cada bolinha tem 100 de vida. Batidas fortes, espinhos e bombas tiram vida; quem zera é nocauteado.
  *   - A parede tem uma ABERTURA que gira: quem sai por ela é eliminado.
- *   - Obstáculos: bumpers (arremessam), espinhos (tiram vida) e barras giratórias.
- *   - Um controlador de ritmo abre mais a parede quando a partida está "atrasada",
- *     para terminar perto da duração-alvo, com muitas eliminações no início e drama no fim.
- *   - Prorrogação: passado o tempo-alvo, ninguém é eliminado "pelo relógio". A abertura da parede
- *     e os espinhos crescem aos poucos até alguém cair ou estourar de verdade; o campeão é
- *     sempre quem sobreviveu dentro do jogo.
+ *   - Obstáculos fixos: bumpers (arremessam), espinhos (tiram vida) e barras giratórias.
+ *   - Eventos que aparecem no meio da partida, cada vez mais frequentes perto do fim:
+ *     bomba (explode e empurra), buraco negro (puxa todo mundo), coração (devolve vida),
+ *     nova barra giratória e a arena que fecha.
+ *   - Um controlador de ritmo abre mais a parede (e deixa os golpes mais fortes) quando a partida
+ *     está "atrasada", para terminar perto da duração-alvo, com muitas eliminações no início e drama no fim.
+ *   - Prorrogação: passado o tempo-alvo, ninguém é eliminado "pelo relógio". A arena fica mais perigosa
+ *     aos poucos até alguém cair ou ser nocauteado de verdade; o campeão é sempre quem sobreviveu no jogo.
  *   - O raio das bolinhas cresce conforme a arena esvazia: o top 3 fica grande e legível.
+ *   - Multidões: com muitas bolinhas vivas elas são só "poeira" (sem colisão entre si); a colisão
+ *     liga quando a arena esvazia. Os laços percorrem só as vivas.
  *
  * Determinismo: passo fixo, RNG com seed, iteração sempre na mesma ordem, nenhum relógio nem
  * aleatoriedade do sistema, e trigonometria própria (dmath.ts) com resultado idêntico em
@@ -22,9 +27,12 @@ import {
   ENGINE_VERSION,
   TICK_RATE,
   WORLD,
+  type ArenaEvent,
+  type ArenaEventKind,
   type Elimination,
   type EliminationCause,
   type EngineParticipant,
+  type EventNotice,
   type Impact,
   type ImpactKind,
   type MatchConfig,
@@ -46,6 +54,27 @@ const SPIKE_COOLDOWN_TICKS = 30;
 const MAX_IMPACTS_PER_STEP = 24;
 const IMPACT_MIN_STRENGTH = 140;
 
+/** Batida entre bolinhas: abaixo desta velocidade não machuca. */
+const BALL_DAMAGE_MIN_SPEED = 280;
+const BALL_DAMAGE = 8;
+/** Acima disto as bolinhas vivas não colidem entre si (multidão = poeira). */
+export const COLLIDE_MAX = 20000;
+
+const BOMB_FUSE_TICKS = 100;
+const BOMB_RADIUS = 165;
+const BOMB_PUSH = 1100;
+const BOMB_DAMAGE = 55;
+const BLACKHOLE_TICKS = 210;
+const BLACKHOLE_PULL = 1500;
+const HEART_TICKS = 420;
+const HEART_RADIUS = 24;
+const HEART_HEAL = 50;
+const SPINNER_LENGTH = 110;
+/** A arena fecha em duas etapas: 78% do raio e, na reta final, 60%. */
+const SHRINK_STEPS = [0.78, 0.6];
+const SHRINK_FINAL_ALIVE = 15;
+const MAX_ACTIVE_EVENTS = 3;
+
 export function resolveConfig(config: MatchConfig): ResolvedConfig {
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   return {
@@ -56,9 +85,13 @@ export function resolveConfig(config: MatchConfig): ResolvedConfig {
   };
 }
 
-/** Raio-alvo das bolinhas para a quantidade de vivas (ocupam ~28% da arena). */
+/**
+ * Raio-alvo das bolinhas para a quantidade de vivas (ocupam ~28% da arena), com teto de MAX_BALL_RADIUS:
+ * no fim elas não crescem demais (quem fecha é a arena), e obstáculos, bombas e corações continuam visíveis.
+ */
+export const MAX_BALL_RADIUS = 40;
 export function targetRadius(alive: number): number {
-  return Math.min(95, Math.max(3, WORLD.arenaRadius * Math.sqrt(0.28 / Math.max(1, alive))));
+  return Math.min(MAX_BALL_RADIUS, Math.max(1, WORLD.arenaRadius * Math.sqrt(0.28 / Math.max(1, alive))));
 }
 
 function angleDiff(a: number, b: number): number {
@@ -83,15 +116,23 @@ export class ArenaSimulation {
   readonly alive: Uint8Array;
   private readonly heading: Float64Array;
   private readonly spikeCooldown: Int32Array;
+  /** Slots vivos em ordem crescente (os laços só passam por eles). */
+  private live: Int32Array;
+  private liveCount: number;
 
   readonly obstacles: Obstacle[] = [];
   readonly eliminations: Elimination[] = [];
+  /** Bombas, buracos negros e corações ativos. */
+  readonly activeEvents: ArenaEvent[] = [];
 
   tick = 0;
   aliveCount: number;
   finished = false;
   finalThreeTick: number | null = null;
 
+  /** Raio atual da arena (diminui quando a arena fecha). */
+  arenaRadius: number = WORLD.arenaRadius;
+  private arenaTarget: number = WORLD.arenaRadius;
   /** Abertura da parede (centro e largura, em radianos). */
   gapAngle: number;
   gapWidth = 0.35;
@@ -100,10 +141,16 @@ export class ArenaSimulation {
   /** Segundos além da duração-alvo (prorrogação). */
   overtime = 0;
   private readonly spikeBaseRadius = new Map<Obstacle, number>();
+  private readonly spinnerGrowth = new Map<Obstacle, number>();
 
   private readonly rng: () => number;
+  /** Sorteio dos eventos (separado: não mexe no movimento das bolinhas). */
+  private readonly erng: () => number;
   private readonly dt: number;
   private maxRadius = 0;
+  private nextEventTick = -1;
+  private nextEventId = 1;
+  private spawnedSpinners = 0;
 
   // Grade espacial
   private gridHead = new Int32Array(0);
@@ -115,6 +162,7 @@ export class ArenaSimulation {
   private gridMinY = 0;
 
   private impacts: Impact[] = [];
+  private notices: EventNotice[] = [];
   private pending: Array<{ slot: number; cause: EliminationCause }> = [];
 
   /** `participants` já na ordem dos slots (use prepareRoster). */
@@ -123,6 +171,7 @@ export class ArenaSimulation {
     this.participants = participants;
     this.n = participants.length;
     this.rng = createRng((this.config.seed ^ 0x9e3779b9) >>> 0);
+    this.erng = createRng((this.config.seed ^ 0x2545f491) >>> 0);
     this.dt = this.config.speed / TICK_RATE;
 
     const n = this.n;
@@ -136,6 +185,9 @@ export class ArenaSimulation {
     this.heading = new Float64Array(n);
     this.spikeCooldown = new Int32Array(n);
     this.gridNext = new Int32Array(n);
+    this.live = new Int32Array(n);
+    for (let i = 0; i < n; i++) this.live[i] = i;
+    this.liveCount = n;
     this.aliveCount = n;
     this.gapAngle = this.rng() * TAU;
 
@@ -148,6 +200,11 @@ export class ArenaSimulation {
 
   get elapsedSeconds(): number {
     return this.tick / TICK_RATE;
+  }
+
+  /** Colisão entre bolinhas ligada? (desligada enquanto a arena está lotada) */
+  get collisions(): boolean {
+    return this.aliveCount <= COLLIDE_MAX;
   }
 
   // ---------------------------------------------------------------------------
@@ -167,11 +224,7 @@ export class ArenaSimulation {
         const ang = this.rng() * TAU;
         const ox = WORLD.centerX + dcos(ang) * dist;
         const oy = WORLD.centerY + dsin(ang) * dist;
-        const clear = this.obstacles.every((o) => {
-          const reach = (o.kind === "spinner" ? o.halfLength : o.radius) + size + 40;
-          return dhypot(o.x - ox, o.y - oy) > reach;
-        });
-        if (!clear) continue;
+        if (!this.clearSpot(ox, oy, size)) continue;
         this.obstacles.push({
           kind,
           x: ox,
@@ -184,6 +237,13 @@ export class ArenaSimulation {
         placed = true;
       }
     }
+  }
+
+  private clearSpot(x: number, y: number, size: number): boolean {
+    return this.obstacles.every((o) => {
+      const reach = (o.kind === "spinner" ? Math.max(o.halfLength, this.spinnerGrowth.get(o) ?? 0) : o.radius) + size + 40;
+      return dhypot(o.x - x, o.y - y) > reach;
+    });
   }
 
   private placeBalls() {
@@ -212,15 +272,18 @@ export class ArenaSimulation {
   // ---------------------------------------------------------------------------
 
   step(): StepResult {
-    if (this.finished) return { eliminations: [], impacts: [], reachedFinalThree: false, finished: true };
+    if (this.finished) return { eliminations: [], impacts: [], events: [], reachedFinalThree: false, finished: true };
     this.impacts = [];
+    this.notices = [];
     this.pending = [];
 
     this.updatePacing();
+    this.updateEvents();
     this.updateRadii();
     this.integrate();
-    this.collideBalls();
+    if (this.collisions) this.collideBalls();
     this.collideObstacles();
+    this.collideEvents();
     this.collideWall();
 
     const eliminations = this.commitEliminations();
@@ -232,7 +295,7 @@ export class ArenaSimulation {
     if (this.aliveCount <= 1) this.finished = true;
 
     this.tick++;
-    return { eliminations, impacts: this.impacts, reachedFinalThree, finished: this.finished };
+    return { eliminations, impacts: this.impacts, events: this.notices, reachedFinalThree, finished: this.finished };
   }
 
   private updatePacing() {
@@ -265,10 +328,15 @@ export class ArenaSimulation {
     const spin = 0.45 + 0.35 * dsin(t * 0.35);
     this.gapAngle = (this.gapAngle + spin * this.dt) % TAU;
 
+    this.arenaRadius += (this.arenaTarget - this.arenaRadius) * 0.02;
+
     const spikeGrowth = 1 + Math.min(1.5, 0.05 * over);
     for (const o of this.obstacles) {
-      if (o.kind === "spinner") o.angle = (o.angle + o.angularSpeed * this.dt) % TAU;
-      else if (o.kind === "spike") {
+      if (o.kind === "spinner") {
+        o.angle = (o.angle + o.angularSpeed * this.dt) % TAU;
+        const grow = this.spinnerGrowth.get(o);
+        if (grow !== undefined) o.halfLength += (grow - o.halfLength) * 0.06;
+      } else if (o.kind === "spike") {
         let baseR = this.spikeBaseRadius.get(o);
         if (baseR === undefined) this.spikeBaseRadius.set(o, (baseR = o.radius));
         o.radius = baseR * spikeGrowth;
@@ -276,11 +344,171 @@ export class ArenaSimulation {
     }
   }
 
+  /** Quanto os golpes machucam agora: acompanha o ritmo (adiantada → quase nada). */
+  private damageScale(): number {
+    const p = this.pressure;
+    const base = p < 0 ? Math.max(0.02, (1 + p) * (1 + p) * (1 + p)) : Math.min(1.5, 1 + 0.8 * p);
+    return base * (1 + Math.min(1.5, 0.05 * this.overtime));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Eventos
+  // ---------------------------------------------------------------------------
+
+  private updateEvents() {
+    // Fim dos eventos com prazo (a bomba explode; buraco negro e coração somem)
+    for (let k = this.activeEvents.length - 1; k >= 0; k--) {
+      const ev = this.activeEvents[k]!;
+      if (this.tick < ev.endTick) continue;
+      this.activeEvents.splice(k, 1);
+      if (ev.kind === "bomb") this.explode(ev);
+      else this.notices.push({ kind: ev.kind, phase: "end", id: ev.id, x: ev.x, y: ev.y });
+    }
+
+    const progress = Math.min(1, this.elapsedSeconds / this.config.battleSeconds);
+    if (this.aliveCount < 2 || (progress < 0.3 && this.aliveCount > 150)) return;
+    if (this.nextEventTick < 0) this.nextEventTick = this.tick + Math.round(TICK_RATE * (0.5 + this.erng()));
+    if (this.tick < this.nextEventTick) return;
+
+    const intensity = this.aliveCount <= 10 ? 1 : Math.min(1, Math.max(0, (progress - 0.3) / 0.5));
+    const seconds = (6.5 - 4 * intensity) * (0.75 + 0.5 * this.erng());
+    this.nextEventTick = this.tick + Math.round(seconds * TICK_RATE);
+    if (this.activeEvents.length >= MAX_ACTIVE_EVENTS) return;
+
+    const has = (kind: ArenaEventKind) => this.activeEvents.some((e) => e.kind === kind);
+    const options: Array<[ArenaEventKind, number]> = [
+      ["bomb", 3],
+      ["blackhole", has("blackhole") ? 0 : 2],
+      ["heart", this.aliveCount <= 50 ? 3 : 1],
+      ["spinner", this.spawnedSpinners < 3 ? 1.5 : 0],
+      ["shrink", this.nextShrink() !== null ? (this.aliveCount <= SHRINK_FINAL_ALIVE ? 3 : 1.5) : 0],
+    ];
+    const total = options.reduce((a, [, w]) => a + w, 0);
+    let pick = this.erng() * total;
+    let kind: ArenaEventKind = "bomb";
+    for (const [k, w] of options) {
+      if (pick < w) {
+        kind = k;
+        break;
+      }
+      pick -= w;
+    }
+    this.spawnEvent(kind);
+  }
+
+  private spawnEvent(kind: ArenaEventKind) {
+    const ang = this.erng() * TAU;
+    const dist = this.arenaRadius * 0.55 * Math.sqrt(this.erng());
+    const x = WORLD.centerX + dcos(ang) * dist;
+    const y = WORLD.centerY + dsin(ang) * dist;
+    const id = this.nextEventId++;
+
+    if (kind === "shrink") {
+      this.arenaTarget = WORLD.arenaRadius * this.nextShrink()!;
+      this.notices.push({ kind, phase: "spawn", id, x: WORLD.centerX, y: WORLD.centerY });
+      return;
+    }
+    if (kind === "spinner") {
+      // Procura um lugar livre; sem lugar, vira bomba
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const a = this.erng() * TAU;
+        const d = this.arenaRadius * (0.2 + 0.4 * this.erng());
+        const sx = WORLD.centerX + dcos(a) * d;
+        const sy = WORLD.centerY + dsin(a) * d;
+        if (!this.clearSpot(sx, sy, SPINNER_LENGTH)) continue;
+        const o: Obstacle = {
+          kind: "spinner",
+          x: sx,
+          y: sy,
+          radius: 9,
+          halfLength: 0,
+          angle: this.erng() * TAU,
+          angularSpeed: (this.erng() < 0.5 ? -1 : 1) * (1.8 + this.erng() * 1.0),
+        };
+        this.obstacles.push(o);
+        this.spinnerGrowth.set(o, SPINNER_LENGTH);
+        this.spawnedSpinners++;
+        this.notices.push({ kind, phase: "spawn", id, x: sx, y: sy });
+        return;
+      }
+      kind = "bomb";
+    }
+
+    const ticks = kind === "bomb" ? BOMB_FUSE_TICKS : kind === "blackhole" ? BLACKHOLE_TICKS : HEART_TICKS;
+    const radius = kind === "bomb" ? BOMB_RADIUS : kind === "blackhole" ? this.arenaRadius * 0.95 : HEART_RADIUS;
+    const ev: ArenaEvent = { id, kind, x, y, radius, startTick: this.tick, endTick: this.tick + ticks };
+    this.activeEvents.push(ev);
+    this.notices.push({ kind, phase: "spawn", id, x, y });
+  }
+
+  /** Próxima etapa de fechamento (a segunda só na reta final), ou null. */
+  private nextShrink(): number | null {
+    const done = SHRINK_STEPS.filter((s) => this.arenaTarget <= WORLD.arenaRadius * s + 1).length;
+    if (done >= SHRINK_STEPS.length) return null;
+    if (done === 1 && this.aliveCount > SHRINK_FINAL_ALIVE) return null;
+    return SHRINK_STEPS[done]!;
+  }
+
+  private explode(ev: ArenaEvent) {
+    const scale = this.damageScale();
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
+      if (!this.alive[i]) continue;
+      let dx = this.x[i]! - ev.x;
+      let dy = this.y[i]! - ev.y;
+      const reach = ev.radius + this.r[i]!;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= reach * reach) continue;
+      let d = Math.sqrt(d2);
+      if (d < 1e-6) {
+        dx = 1;
+        dy = 0;
+        d = 1;
+      }
+      const f = 1 - d / reach;
+      this.vx[i]! += (dx / d) * BOMB_PUSH * f;
+      this.vy[i]! += (dy / d) * BOMB_PUSH * f;
+      this.hurt(i, BOMB_DAMAGE * f * scale, "knockout");
+    }
+    this.recordImpact(ev.x, ev.y, 1200, "bomb", true);
+    this.notices.push({ kind: "bomb", phase: "explode", id: ev.id, x: ev.x, y: ev.y });
+  }
+
+  /** Coração: o primeiro que encostar (na ordem dos slots) recupera vida. */
+  private collideEvents() {
+    for (let k = this.activeEvents.length - 1; k >= 0; k--) {
+      const ev = this.activeEvents[k]!;
+      if (ev.kind !== "heart") continue;
+      for (let m = 0; m < this.liveCount; m++) {
+        const i = this.live[m]!;
+        if (this.alive[i] !== 1) continue;
+        const dx = this.x[i]! - ev.x;
+        const dy = this.y[i]! - ev.y;
+        const reach = ev.radius + this.r[i]!;
+        if (dx * dx + dy * dy >= reach * reach) continue;
+        this.hp[i] = Math.min(100, this.hp[i]! + HEART_HEAL);
+        this.activeEvents.splice(k, 1);
+        this.notices.push({ kind: "heart", phase: "pickup", id: ev.id, x: ev.x, y: ev.y, slot: i });
+        break;
+      }
+    }
+  }
+
+  private hurt(i: number, damage: number, cause: EliminationCause) {
+    if (damage <= 0 || this.alive[i] !== 1) return;
+    this.hp[i]! -= damage;
+    if (this.hp[i]! <= 0) this.markEliminated(i, cause);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Movimento e colisões
+  // ---------------------------------------------------------------------------
+
   private updateRadii() {
     const tr = targetRadius(this.aliveCount);
     let max = 0;
-    for (let i = 0; i < this.n; i++) {
-      if (!this.alive[i]) continue;
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
       this.r[i]! += (tr - this.r[i]!) * 0.03;
       if (this.r[i]! > max) max = this.r[i]!;
     }
@@ -292,8 +520,9 @@ export class ArenaSimulation {
     const cx = WORLD.centerX;
     const cy = WORLD.centerY;
     const outward = 70 * Math.max(0, this.pressure) + 25 * this.overtime;
-    for (let i = 0; i < this.n; i++) {
-      if (!this.alive[i]) continue;
+    const holes = this.activeEvents.filter((e) => e.kind === "blackhole");
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
       if (this.spikeCooldown[i]! > 0) this.spikeCooldown[i]!--;
       this.heading[i]! += (this.rng() - 0.5) * 0.5;
       const h = this.heading[i]!;
@@ -306,13 +535,22 @@ export class ArenaSimulation {
         ax += (dx / d) * outward;
         ay += (dy / d) * outward;
       }
+      for (const hole of holes) {
+        const dx = hole.x - this.x[i]!;
+        const dy = hole.y - this.y[i]!;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 1 || d > hole.radius) continue;
+        const pull = BLACKHOLE_PULL * (1 - d / hole.radius);
+        ax += (dx / d) * pull;
+        ay += (dy / d) * pull;
+      }
       let vx = (this.vx[i]! + ax * dt) * DAMPING;
       let vy = (this.vy[i]! + ay * dt) * DAMPING;
       const sp2 = vx * vx + vy * vy;
       if (sp2 > MAX_SPEED * MAX_SPEED) {
-        const k = MAX_SPEED / Math.sqrt(sp2);
-        vx *= k;
-        vy *= k;
+        const s = MAX_SPEED / Math.sqrt(sp2);
+        vx *= s;
+        vy *= s;
       }
       this.vx[i] = vx;
       this.vy[i] = vy;
@@ -334,8 +572,8 @@ export class ArenaSimulation {
     this.gridMinX = WORLD.centerX - WORLD.arenaRadius - margin;
     this.gridMinY = WORLD.centerY - WORLD.arenaRadius - margin;
 
-    for (let i = 0; i < this.n; i++) {
-      if (!this.alive[i]) continue;
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
       const c = this.cellOf(this.x[i]!, this.y[i]!);
       this.gridNext[i] = this.gridHead[c]!;
       this.gridHead[c] = i;
@@ -352,6 +590,7 @@ export class ArenaSimulation {
     this.buildGrid();
     const cols = this.gridCols;
     const rows = this.gridRows;
+    const scale = this.damageScale();
     // Vizinhança "para frente": cada par é testado uma única vez
     const offsets: Array<[number, number]> = [[1, 0], [-1, 1], [0, 1], [1, 1]];
     for (let cy = 0; cy < rows; cy++) {
@@ -359,19 +598,19 @@ export class ArenaSimulation {
         const head = this.gridHead[cy * cols + cx]!;
         if (head < 0) continue;
         for (let i = head; i >= 0; i = this.gridNext[i]!) {
-          for (let j = this.gridNext[i]!; j >= 0; j = this.gridNext[j]!) this.resolvePair(i, j);
+          for (let j = this.gridNext[i]!; j >= 0; j = this.gridNext[j]!) this.resolvePair(i, j, scale);
           for (const [ox, oy] of offsets) {
             const nx = cx + ox;
             const ny = cy + oy;
             if (nx < 0 || nx >= cols || ny >= rows) continue;
-            for (let j = this.gridHead[ny * cols + nx]!; j >= 0; j = this.gridNext[j]!) this.resolvePair(i, j);
+            for (let j = this.gridHead[ny * cols + nx]!; j >= 0; j = this.gridNext[j]!) this.resolvePair(i, j, scale);
           }
         }
       }
     }
   }
 
-  private resolvePair(i: number, j: number) {
+  private resolvePair(i: number, j: number, scale: number) {
     let dx = this.x[j]! - this.x[i]!;
     let dy = this.y[j]! - this.y[i]!;
     const minD = this.r[i]! + this.r[j]!;
@@ -402,11 +641,19 @@ export class ArenaSimulation {
     this.vx[j]! += (impulse / mj) * nx;
     this.vy[j]! += (impulse / mj) * ny;
     this.recordImpact(this.x[i]! + nx * this.r[i]!, this.y[i]! + ny * this.r[i]!, -vn, "ball");
+    // Batida forte tira vida dos dois
+    const hit = -vn - BALL_DAMAGE_MIN_SPEED;
+    if (hit > 0) {
+      const dmg = BALL_DAMAGE * (hit / 500) * scale;
+      this.hurt(i, dmg, "knockout");
+      this.hurt(j, dmg, "knockout");
+    }
   }
 
   private collideObstacles() {
     for (const o of this.obstacles) {
-      for (let i = 0; i < this.n; i++) {
+      for (let k = 0; k < this.liveCount; k++) {
+        const i = this.live[k]!;
         if (!this.alive[i]) continue;
         if (o.kind === "spinner") this.hitSpinner(o, i);
         else this.hitRound(o, i);
@@ -441,15 +688,13 @@ export class ArenaSimulation {
       this.recordImpact(o.x + nx * o.radius, o.y + ny * o.radius, Math.max(300, -vn), "bumper");
     } else if (this.spikeCooldown[i] === 0) {
       this.spikeCooldown[i] = SPIKE_COOLDOWN_TICKS;
-      // Dano acompanha o ritmo: partida adiantada → espinho machuca menos
-      const p = this.pressure;
-      this.hp[i]! -= SPIKE_DAMAGE * (p < 0 ? Math.max(0.02, (1 + p) * (1 + p)) : Math.min(1.5, 1 + 0.8 * p));
       this.recordImpact(o.x + nx * o.radius, o.y + ny * o.radius, 400, "spike");
-      if (this.hp[i]! <= 0) this.markEliminated(i, "spike");
+      this.hurt(i, SPIKE_DAMAGE * this.damageScale() / (1 + Math.min(1.5, 0.05 * this.overtime)), "spike");
     }
   }
 
   private hitSpinner(o: Obstacle, i: number) {
+    if (o.halfLength < 1) return;
     const cos = dcos(o.angle);
     const sin = dsin(o.angle);
     const rx = this.x[i]! - o.x;
@@ -481,9 +726,10 @@ export class ArenaSimulation {
   }
 
   private collideWall() {
-    const R = WORLD.arenaRadius;
+    const R = this.arenaRadius;
     const halfGap = this.gapWidth / 2;
-    for (let i = 0; i < this.n; i++) {
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
       if (!this.alive[i]) continue;
       const dx = this.x[i]! - WORLD.centerX;
       const dy = this.y[i]! - WORLD.centerY;
@@ -496,19 +742,15 @@ export class ArenaSimulation {
         this.markEliminated(i, "fell");
         continue;
       }
-      const inGap = angleDiff(datan2(dy, dx), this.gapAngle) < halfGap;
+      // Finalistas protegidos (pressão -1): a abertura não deixa ninguém sair antes da reta final
+      const inGap = this.pressure > -1 && angleDiff(datan2(dy, dx), this.gapAngle) < halfGap;
       if (inGap) continue; // atravessando a abertura
       if (d + r <= R) continue;
       const nx = dx / d;
       const ny = dy / d;
-      if (d > R) {
-        // Já passou da linha da parede fora da abertura (a abertura girou): empurra de volta
-        this.x[i] = WORLD.centerX + nx * (R - r);
-        this.y[i] = WORLD.centerY + ny * (R - r);
-      } else {
-        this.x[i] = WORLD.centerX + nx * (R - r);
-        this.y[i] = WORLD.centerY + ny * (R - r);
-      }
+      // Encostou (ou já passou da linha da parede fora da abertura): volta para dentro
+      this.x[i] = WORLD.centerX + nx * (R - r);
+      this.y[i] = WORLD.centerY + ny * (R - r);
       const vn = this.vx[i]! * nx + this.vy[i]! * ny;
       if (vn > 0) {
         this.vx[i]! -= (1 + WALL_RESTITUTION) * vn * nx;
@@ -531,7 +773,7 @@ export class ArenaSimulation {
       const spared = this.pending.pop()!;
       this.alive[spared.slot] = 1;
       this.hp[spared.slot] = Math.max(1, this.hp[spared.slot]!);
-      const R = WORLD.arenaRadius - this.r[spared.slot]!;
+      const R = this.arenaRadius - this.r[spared.slot]!;
       const dx = this.x[spared.slot]! - WORLD.centerX;
       const dy = this.y[spared.slot]! - WORLD.centerY;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -560,11 +802,18 @@ export class ArenaSimulation {
       this.eliminations.push(e);
       out.push(e);
     }
+    // Lista de vivas compactada, mantendo a ordem crescente
+    let w = 0;
+    for (let k = 0; k < this.liveCount; k++) {
+      const i = this.live[k]!;
+      if (this.alive[i]) this.live[w++] = i;
+    }
+    this.liveCount = w;
     return out;
   }
 
-  private recordImpact(x: number, y: number, strength: number, kind: ImpactKind) {
-    if (strength < IMPACT_MIN_STRENGTH || this.impacts.length >= MAX_IMPACTS_PER_STEP) return;
+  private recordImpact(x: number, y: number, strength: number, kind: ImpactKind, force = false) {
+    if (!force && (strength < IMPACT_MIN_STRENGTH || this.impacts.length >= MAX_IMPACTS_PER_STEP)) return;
     this.impacts.push({ x, y, strength, kind });
   }
 
@@ -574,9 +823,12 @@ export class ArenaSimulation {
 
   /** Slots vivos (ordem crescente). */
   aliveSlots(): number[] {
-    const out: number[] = [];
-    for (let i = 0; i < this.n; i++) if (this.alive[i]) out.push(i);
-    return out;
+    return Array.from(this.live.subarray(0, this.liveCount));
+  }
+
+  /** Slots vivos sem copiar (válido só até o próximo passo). */
+  liveView(): Int32Array {
+    return this.live.subarray(0, this.liveCount);
   }
 
   outcome(): MatchOutcome {
@@ -609,6 +861,20 @@ export class ArenaSimulation {
       standings: sorted,
     };
   }
+}
+
+/**
+ * Acima disto o vídeo mostra só "poeira" colorida: as fotos aparecem quando restam até PHOTO_LIMIT.
+ * Assim só é preciso baixar as fotos de quem chega até lá.
+ */
+export const PHOTO_LIMIT = 3000;
+
+/** Quem ainda está vivo quando restam `alive` (para baixar só essas fotos). */
+export function survivorsAt(participants: readonly EngineParticipant[], config: MatchConfig, alive = PHOTO_LIMIT): number[] {
+  if (participants.length <= alive) return participants.map((_, slot) => slot);
+  const sim = new ArenaSimulation(participants, config);
+  while (!sim.finished && sim.aliveCount > alive) sim.step();
+  return sim.aliveSlots();
 }
 
 /** Roda a partida inteira sem desenhar (usado pelo servidor para decidir os vencedores). */

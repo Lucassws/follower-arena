@@ -2,7 +2,7 @@
  * Versão do motor. Mude sempre que a física mudar: partidas antigas guardam a versão
  * (matches.engine_version) e só são reproduzíveis com o motor da mesma versão.
  */
-export const ENGINE_VERSION = "1.2.0";
+export const ENGINE_VERSION = "2.0.0";
 
 /** Passos de simulação por segundo (fixo: é o que torna a partida reproduzível). */
 export const TICK_RATE = 60;
@@ -35,7 +35,34 @@ export interface MatchConfig {
 
 export type ResolvedConfig = Required<MatchConfig>;
 
-export type EliminationCause = "fell" | "spike";
+/** fell = saiu pela abertura; spike = espinho; knockout = a vida acabou (batidas, bomba). */
+export type EliminationCause = "fell" | "spike" | "knockout";
+
+/** Eventos que aparecem no meio da partida (mais frequentes perto do fim). */
+export type ArenaEventKind = "bomb" | "blackhole" | "heart" | "spinner" | "shrink";
+
+export interface ArenaEvent {
+  id: number;
+  kind: ArenaEventKind;
+  x: number;
+  y: number;
+  /** Alcance (bomba/buraco negro) ou tamanho (coração). */
+  radius: number;
+  startTick: number;
+  /** Bomba: explode neste passo. Buraco negro/coração: some neste passo. */
+  endTick: number;
+}
+
+export interface EventNotice {
+  kind: ArenaEventKind;
+  /** spawn = apareceu; explode = bomba estourou; pickup = alguém pegou o coração; end = sumiu. */
+  phase: "spawn" | "explode" | "pickup" | "end";
+  id: number;
+  x: number;
+  y: number;
+  /** Quem pegou o coração. */
+  slot?: number;
+}
 
 export interface Elimination {
   tick: number;
@@ -50,7 +77,7 @@ export interface Elimination {
   cause: EliminationCause;
 }
 
-export type ImpactKind = "ball" | "bumper" | "spinner" | "spike" | "wall";
+export type ImpactKind = "ball" | "bumper" | "spinner" | "spike" | "wall" | "bomb";
 
 export interface Impact {
   x: number;
@@ -78,6 +105,7 @@ export interface Obstacle {
 export interface StepResult {
   eliminations: Elimination[];
   impacts: Impact[];
+  events: EventNotice[];
   /** true no passo em que restaram 3. */
   reachedFinalThree: boolean;
   finished: boolean;

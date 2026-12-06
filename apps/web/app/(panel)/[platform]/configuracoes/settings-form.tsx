@@ -93,8 +93,8 @@ export function SettingsForm({
       <Card>
         <h2 className="mb-4 text-sm font-semibold">Jogo</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Máximo de participantes" error={fe.max_participants} hint="Se houver mais ativos, entra uma amostra sorteada">
-            <input type="number" name="max_participants" min={2} max={20000} defaultValue={settings.max_participants} className={inputClass} />
+          <Field label="Máximo de participantes" error={fe.max_participants} hint="Até 1.000.000. Acima de 3.000 a batalha começa como uma nuvem de pontinhos e as fotos aparecem quando a arena esvazia. Se houver mais ativos, entra uma amostra sorteada">
+            <input type="number" name="max_participants" min={2} max={1000000} defaultValue={settings.max_participants} className={inputClass} />
           </Field>
           <Field label="Quantidade de obstáculos" error={fe.obstacle_count}>
             <input type="number" name="obstacle_count" min={0} max={30} defaultValue={settings.obstacle_count} className={inputClass} />
@@ -118,13 +118,8 @@ export function SettingsForm({
           >
             <input type="number" name="video_duration_seconds" min={15} max={180} defaultValue={settings.video_duration_seconds} className={inputClass} />
           </Field>
-          <Field
-            label="Mostrar nomes quando restarem"
-            error={fe.label_threshold}
-            hint="Acima de ~250 os nomes cobrem as fotos e ficam ilegíveis no celular"
-          >
-            <input type="number" name="label_threshold" min={0} max={5000} defaultValue={settings.label_threshold} className={inputClass} />
-          </Field>
+          {/* Os nomes só aparecem no pódio (desde a Arena 2.0); o campo continua salvo para não quebrar nada */}
+          <input type="hidden" name="label_threshold" value={settings.label_threshold} />
         </div>
       </Card>
 

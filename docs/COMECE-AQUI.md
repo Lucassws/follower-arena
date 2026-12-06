@@ -127,7 +127,7 @@ O painel só pode ter **você** como usuário.
 
 ### 2.3 Criar as tabelas (rodar as "migrations")
 
-São 9 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
+São 10 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
 `supabase\migrations`. Rode **um por vez, nesta ordem**:
 
 1. `20261205000001_initial_schema.sql`
@@ -139,6 +139,7 @@ São 9 arquivos com as instruções que montam o banco. Eles estão na pasta do 
 7. `20261205000007_service_role_grants.sql` (libera o acesso do servidor; sem ele aparece "permission denied")
 8. `20261205000008_reset_seed_data.sql` (permite apagar os dados de teste, Etapa 4.5)
 9. `20261205000009_unified_login.sql` (login unificado da Meta, Etapa 7)
+10. `20261205000010_arena_v2.sql` (Arena 2.0: vida, eventos e até 1 milhão de participantes)
 
 Para **cada** arquivo:
 

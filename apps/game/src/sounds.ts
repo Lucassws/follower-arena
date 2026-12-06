@@ -4,7 +4,7 @@
  * e também num OfflineAudioContext — a Fase 3 usa isso para montar o áudio do vídeo
  * a partir da linha do tempo de eventos da partida.
  */
-export type SoundName = "pop" | "spike" | "click" | "boing" | "whoosh" | "beep" | "go" | "stinger" | "fanfare" | "reveal";
+export type SoundName = "pop" | "spike" | "click" | "boing" | "whoosh" | "beep" | "go" | "stinger" | "fanfare" | "reveal" | "boom" | "heal" | "warp" | "alarm";
 
 type Synth = (ctx: BaseAudioContext, out: AudioNode, t: number, intensity: number) => void;
 
@@ -79,6 +79,20 @@ export const SYNTHS: Record<SoundName, Synth> = {
   reveal: (ctx, out, t, k) => {
     tone(ctx, out, t, "triangle", 523, 523, 0.25, 0.25 * k);
     tone(ctx, out, t + 0.12, "triangle", 784, 784, 0.4, 0.25 * k);
+  },
+  boom: (ctx, out, t, k) => {
+    tone(ctx, out, t, "sine", 160, 38, 0.6, 0.6 * k);
+    burst(ctx, out, t, 900, 0.6, 0.5, 0.45 * k, 120);
+  },
+  heal: (ctx, out, t, k) => {
+    [660, 880, 1175].forEach((f, i) => tone(ctx, out, t + i * 0.07, "sine", f, f * 1.02, 0.22, 0.18 * k));
+  },
+  warp: (ctx, out, t, k) => {
+    tone(ctx, out, t, "sawtooth", 420, 60, 1.1, 0.12 * k);
+    burst(ctx, out, t, 600, 1.5, 1.0, 0.12 * k, 90);
+  },
+  alarm: (ctx, out, t, k) => {
+    [0, 0.28].forEach((d) => tone(ctx, out, t + d, "square", 880, 620, 0.22, 0.12 * k));
   },
   fanfare: (ctx, out, t, k) => {
     const notes = [523, 659, 784, 1047, 784, 1047];

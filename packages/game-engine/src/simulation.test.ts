@@ -1,7 +1,7 @@
 import { fakePeople } from "@follower-arena/shared";
 import { describe, expect, it } from "vitest";
 import { prepareRoster } from "./roster";
-import { ArenaSimulation, simulateMatch } from "./simulation";
+import { ArenaSimulation, PHOTO_LIMIT, simulateMatch, survivorsAt } from "./simulation";
 import { TICK_RATE, type EngineParticipant } from "./types";
 
 const people = (n: number, seed = 1): EngineParticipant[] =>
@@ -127,4 +127,84 @@ describe("ritmo em todos os tamanhos de arena", () => {
       expect(durations[0]).toBeGreaterThan(T * 0.5);
     }, 60_000);
   }
+});
+
+describe("Arena 2.0: vida, eventos e multidões", () => {
+  const run = (n: number, seed: number) => {
+    const sim = new ArenaSimulation(prepareRoster(people(n, seed), seed), { seed, battleSeconds: 30 });
+    const kinds = new Set<string>();
+    const phases = new Set<string>();
+    let healed = 0;
+    while (!sim.finished) {
+      const before = Float64Array.from(sim.hp);
+      const res = sim.step();
+      for (const e of res.events) {
+        kinds.add(e.kind);
+        phases.add(`${e.kind}:${e.phase}`);
+        if (e.phase === "pickup") {
+          expect(e.slot).toBeDefined();
+          if (sim.hp[e.slot!]! > before[e.slot!]!) healed++;
+        }
+      }
+      for (let i = 0; i < sim.n; i++) if (sim.alive[i]) expect(sim.hp[i]).toBeLessThanOrEqual(100);
+    }
+    return { sim, kinds, phases, healed };
+  };
+
+  it("eventos aparecem, a bomba explode, o coração cura e há nocautes", () => {
+    const kinds = new Set<string>();
+    const phases = new Set<string>();
+    let healed = 0;
+    let knockouts = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(60, seed);
+      r.kinds.forEach((k) => kinds.add(k));
+      r.phases.forEach((p) => phases.add(p));
+      healed += r.healed;
+      knockouts += r.sim.eliminations.filter((e) => e.cause === "knockout").length;
+    }
+    for (const k of ["bomb", "blackhole", "heart", "spinner", "shrink"]) expect(kinds).toContain(k);
+    expect(phases).toContain("bomb:explode");
+    expect(healed).toBeGreaterThan(0);
+    expect(knockouts).toBeGreaterThan(0);
+  });
+
+  it("eventos são reproduzíveis: mesma seed, mesma partida", () => {
+    const a = run(40, 7);
+    const b = run(40, 7);
+    expect(a.sim.outcome().standings.map((s) => s.id)).toEqual(b.sim.outcome().standings.map((s) => s.id));
+    expect([...a.phases]).toEqual([...b.phases]);
+  });
+
+  it("a arena fecha e ninguém fica fora dela", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const sim = new ArenaSimulation(prepareRoster(people(30, seed), seed), { seed, battleSeconds: 30 });
+      let shrunk = false;
+      while (!sim.finished) {
+        const res = sim.step();
+        if (res.events.some((e) => e.kind === "shrink")) shrunk = true;
+        for (let i = 0; i < sim.n; i++) {
+          if (sim.alive[i] !== 1) continue;
+          const d = Math.hypot(sim.x[i]! - 540, sim.y[i]! - 1010);
+          // dentro da arena (ou atravessando a abertura, no máximo o próprio raio para fora)
+          expect(d).toBeLessThanOrEqual(sim.arenaRadius + sim.r[i]! + 1e-6);
+        }
+      }
+      if (shrunk) expect(sim.arenaRadius).toBeLessThan(500);
+    }
+  });
+
+  it("multidão de 100 mil: termina no ritmo, com um campeão", () => {
+    const n = 100_000;
+    const roster = prepareRoster(people(n, 3), 3);
+    const out = simulateMatch(roster, { seed: 3, battleSeconds: 44 });
+    expect(out.participantCount).toBe(n);
+    expect(out.standings[0]!.eliminatedOrder).toBeNull();
+    expect(out.durationSeconds).toBeGreaterThan(44 * 0.6);
+    expect(out.durationSeconds).toBeLessThan(44 * 1.4);
+    // Só as fotos de quem chega à fase com fotos precisam ser baixadas; o pódio está entre elas
+    const keep = new Set(survivorsAt(roster, { seed: 3, battleSeconds: 44 }));
+    expect(keep.size).toBeLessThanOrEqual(PHOTO_LIMIT);
+    for (const s of out.standings.slice(0, 3)) expect(keep).toContain(s.slot);
+  }, 180_000);
 });

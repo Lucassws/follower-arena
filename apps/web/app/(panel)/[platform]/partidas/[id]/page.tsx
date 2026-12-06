@@ -12,7 +12,7 @@ import { loadArena } from "@/lib/arena-context";
 import { formatDate, formatDateTime, MATCH_STATUS, nf, RENDER_STATUS } from "@/lib/format";
 
 const PAGE_SIZE = 50;
-const CAUSE: Record<string, string> = { fell: "Caiu da arena", spike: "Estourou no espinho" };
+const CAUSE: Record<string, string> = { fell: "Caiu da arena", spike: "Estourou no espinho", knockout: "Nocauteado" };
 const MEDAL = ["🥇", "🥈", "🥉"];
 
 const clock = (ms: number | null) => {
@@ -133,7 +133,13 @@ export default async function MatchPage({
 
           <Card className="overflow-x-auto p-0">
             <div className="px-4 pt-4">
-              <CardTitle>Classificação completa</CardTitle>
+              <CardTitle>{m.standings_path ? `Classificação: os ${nf.format(rankingRes.count ?? 0)} primeiros` : "Classificação completa"}</CardTitle>
+              {m.standings_path && (
+                <p className="mt-1 text-xs text-ink-3">
+                  Partida gigante ({nf.format(m.participant_count)} participantes): o banco guarda só os primeiros colocados. A
+                  classificação de todos fica salva em arquivo.
+                </p>
+              )}
             </div>
             <table className="w-full min-w-[480px] text-sm">
               <thead className="text-left text-xs text-ink-3">

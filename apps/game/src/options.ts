@@ -24,8 +24,22 @@ export interface GameOptions {
 declare global {
   interface Window {
     /** Partida injetada pelo servidor (renderização de vídeo, Fase 3). */
-    __ARENA_MATCH__?: Partial<GameOptions> & { participants: EngineParticipant[] };
+    __ARENA_MATCH__?: Partial<GameOptions> & {
+      participants: (EngineParticipant & { slot?: number })[];
+      /** Multidão: total de participantes; `participants` traz só quem chega à fase com fotos. */
+      participantCount?: number;
+    };
   }
+}
+
+/** Quem não chega à fase com fotos vira só um pontinho: não precisa de nome. */
+const ANONYMOUS: EngineParticipant = { id: "", username: "" };
+
+function expandParticipants(m: NonNullable<Window["__ARENA_MATCH__"]>): EngineParticipant[] {
+  if (m.participantCount === undefined) return m.participants;
+  const list = new Array<EngineParticipant>(m.participantCount).fill(ANONYMOUS);
+  for (const p of m.participants) list[p.slot!] = p;
+  return list;
 }
 
 const num = (v: string | null, fallback: number) => (v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : fallback);
@@ -40,9 +54,9 @@ export function readOptions(): GameOptions {
   const seed = injected?.seed ?? num(q.get("seed"), generateSeed());
 
   const participants =
-    injected?.participants ??
+    (injected && expandParticipants(injected)) ??
     prepareRoster(
-      fakePeople(Math.max(1, Math.min(20000, num(q.get("n"), 1500))), seed).map((p) => ({
+      fakePeople(Math.max(1, Math.min(1_000_000, num(q.get("n"), 1500))), seed).map((p) => ({
         id: p.platform_user_id,
         username: p.username,
       })),

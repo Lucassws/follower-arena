@@ -95,8 +95,10 @@ export function buildAvatarAtlas(
   scene: Phaser.Scene,
   participants: EngineParticipant[],
   photos: Map<number, HTMLImageElement>,
+  /** Quem entra no atlas (padrão: todos). Com multidão, só quem chega até a fase com fotos. */
+  slots: readonly number[] = participants.map((_, slot) => slot),
 ): { cell: number; frame: (slot: number) => string } {
-  const n = participants.length;
+  const n = slots.length;
   const cell = atlasCellSize(n);
   const perRow = Math.floor(ATLAS_SIZE / cell);
   const rows = Math.ceil(n / perRow);
@@ -105,9 +107,10 @@ export function buildAvatarAtlas(
   if (scene.textures.exists(ATLAS_KEY)) scene.textures.remove(ATLAS_KEY);
   const tex = scene.textures.createCanvas(ATLAS_KEY, ATLAS_SIZE, height)!;
   const ctx = tex.getContext();
-  for (let slot = 0; slot < n; slot++) {
-    const x = (slot % perRow) * cell;
-    const y = Math.floor(slot / perRow) * cell;
+  for (let k = 0; k < n; k++) {
+    const slot = slots[k]!;
+    const x = (k % perRow) * cell;
+    const y = Math.floor(k / perRow) * cell;
     drawAvatar(ctx, participants[slot]!, x, y, cell, photos.get(slot));
     tex.add(String(slot), 0, x, y, cell, cell);
   }

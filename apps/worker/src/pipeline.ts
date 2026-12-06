@@ -8,7 +8,9 @@
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 import {
+  MATCH_DATA_BUCKET,
   publicAvatarUrl,
   VIDEOS_BUCKET,
   type ApplicationSettingsRow,
@@ -24,6 +26,28 @@ import { matchSettingsFrom, readMatchSettings, standingsPayload, videoPath } fro
 import { renderMatchVideo } from "./render/renderer";
 
 const PAGE = 1000;
+/** Acima disto a partida é "gigante": lista e classificação completas vão para o Storage, não para o banco. */
+export const LARGE_MATCH = 20_000;
+/** Partida gigante: quantos primeiros colocados ficam no banco (painel e pódio). */
+const LARGE_TOP = 1000;
+
+type ParticipantRow = { follower_id: string; slot: number; username_at_match: string; avatar_path_at_match: string | null };
+
+async function uploadGzip(db: ServiceClient, path: string, data: unknown, what: string) {
+  checkOk(
+    await db.storage.from(MATCH_DATA_BUCKET).upload(path, gzipSync(Buffer.from(JSON.stringify(data))), {
+      contentType: "application/gzip",
+      upsert: true,
+    }),
+    what,
+  );
+}
+
+async function downloadGzip<T>(db: ServiceClient, path: string, what: string): Promise<T> {
+  const res = await db.storage.from(MATCH_DATA_BUCKET).download(path);
+  if (res.error || !res.data) throw new Error(`${what}: ${res.error?.message ?? "arquivo vazio"}`);
+  return JSON.parse(gunzipSync(Buffer.from(await res.data.arrayBuffer())).toString("utf8")) as T;
+}
 
 type Progress = (info: { frame: number; seconds: number }) => void;
 
@@ -108,19 +132,20 @@ async function ensureMatch(
 async function freezeRoster(db: ServiceClient, match: MatchRow): Promise<void> {
   if (match.status !== "scheduled") return;
   const followers: { id: string; username: string; avatar_path: string | null }[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = check(
-      await db
-        .from("followers")
-        .select("id, username, avatar_path")
-        .eq("social_account_id", match.social_account_id)
-        .eq("status", "active")
-        .order("id")
-        .range(from, from + PAGE - 1),
-      "Erro ao carregar participantes",
-    );
-    followers.push(...page);
+  // Paginação por chave (id > último): continua rápida mesmo com 1 milhão de linhas
+  for (let last = ""; ; ) {
+    let q = db
+      .from("followers")
+      .select("id, username, avatar_path")
+      .eq("social_account_id", match.social_account_id)
+      .eq("status", "active")
+      .order("id")
+      .limit(PAGE);
+    if (last) q = q.gt("id", last);
+    const page = check(await q, "Erro ao carregar participantes");
+    for (const f of page) followers.push(f);
     if (page.length < PAGE) break;
+    last = page[page.length - 1]!.id;
   }
   if (!followers.length) {
     await db.from("matches").update({ status: "failed", error: "Nenhum participante ativo" }).eq("id", match.id);
@@ -128,6 +153,15 @@ async function freezeRoster(db: ServiceClient, match: MatchRow): Promise<void> {
   }
   const settings = readMatchSettings(match.settings_snapshot);
   const roster = prepareRoster(followers, Number(match.seed), settings.maxParticipants);
+  if (roster.length > LARGE_MATCH) {
+    const path = `${match.id}/roster.json.gz`;
+    await uploadGzip(db, path, roster.map((f) => [f.id, f.username, f.avatar_path]), "Erro ao guardar a lista de participantes");
+    checkOk(
+      await db.rpc("start_match_large", { p_match_id: match.id, p_count: roster.length, p_roster_path: path, p_engine_version: ENGINE_VERSION }),
+      "Erro ao congelar participantes",
+    );
+    return;
+  }
   checkOk(
     await db.rpc("start_match", {
       p_match_id: match.id,
@@ -138,20 +172,26 @@ async function freezeRoster(db: ServiceClient, match: MatchRow): Promise<void> {
   );
 }
 
-async function loadParticipants(db: ServiceClient, matchId: string) {
-  const rows: { follower_id: string; slot: number; username_at_match: string; avatar_path_at_match: string | null }[] = [];
-  for (let from = 0; ; from += PAGE) {
+async function loadParticipants(db: ServiceClient, match: MatchRow): Promise<ParticipantRow[]> {
+  if (match.roster_path) {
+    const list = await downloadGzip<[string, string, string | null][]>(db, match.roster_path, "Erro ao carregar a lista da partida");
+    return list.map(([id, username, avatar], slot) => ({ follower_id: id, slot, username_at_match: username, avatar_path_at_match: avatar }));
+  }
+  const rows: ParticipantRow[] = [];
+  for (let last = -1; ; ) {
     const page = check(
       await db
         .from("match_participants")
         .select("follower_id, slot, username_at_match, avatar_path_at_match")
-        .eq("match_id", matchId)
+        .eq("match_id", match.id)
+        .gt("slot", last)
         .order("slot")
-        .range(from, from + PAGE - 1),
+        .limit(PAGE),
       "Erro ao carregar participantes da partida",
     );
-    rows.push(...page);
+    for (const r of page) rows.push(r);
     if (page.length < PAGE) break;
+    last = page[page.length - 1]!.slot;
   }
   return rows;
 }
@@ -162,13 +202,42 @@ async function simulateAndRecord(db: ServiceClient, match: MatchRow): Promise<vo
   if (match.engine_version !== ENGINE_VERSION) {
     throw new Error(`Partida iniciada com o motor ${match.engine_version}, mas este worker usa ${ENGINE_VERSION}`);
   }
-  const participants = await loadParticipants(db, match.id);
+  const participants = await loadParticipants(db, match);
   const settings = readMatchSettings(match.settings_snapshot);
   const outcome = simulateMatch(
     participants.map((p) => ({ id: p.follower_id, username: p.username_at_match })),
     { seed: Number(match.seed), speed: settings.speed, obstacleCount: settings.obstacleCount, battleSeconds: settings.battleSeconds },
   );
-  check(
+  if (match.roster_path) {
+    // Gigante: classificação completa no Storage, só os primeiros colocados no banco
+    const path = `${match.id}/standings.json.gz`;
+    await uploadGzip(db, path, standingsPayload(outcome).map((s) => [s.slot, s.position, s.order, s.tick, s.cause]), "Erro ao guardar a classificação");
+    const top = outcome.standings.slice(0, LARGE_TOP).map((s) => {
+      const p = participants[s.slot]!;
+      return {
+        follower_id: p.follower_id,
+        slot: s.slot,
+        username: p.username_at_match,
+        avatar_path: p.avatar_path_at_match,
+        position: s.position,
+        order: s.eliminatedOrder,
+        tick: s.eliminatedTick,
+        cause: s.cause,
+      };
+    });
+    check(
+      await db.rpc("record_match_outcome_large", {
+        p_match_id: match.id,
+        p_engine_version: ENGINE_VERSION,
+        p_ticks: outcome.ticks,
+        p_duration_ms: Math.round(outcome.durationSeconds * 1000),
+        p_fingerprint: outcomeFingerprint(outcome),
+        p_top: top as unknown as Json,
+        p_standings_path: path,
+      }),
+      "Erro ao gravar o resultado",
+    );
+  } else check(
     await db.rpc("record_match_outcome", {
       p_match_id: match.id,
       p_engine_version: ENGINE_VERSION,
@@ -212,7 +281,7 @@ export async function renderMatch(
 
   const outFile = join(tmpdir(), `arena-${matchId}.mp4`);
   try {
-    const participants = await loadParticipants(db, matchId);
+    const participants = await loadParticipants(db, match);
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
     const s = readMatchSettings(match.settings_snapshot);
     const result = await renderMatchVideo({

@@ -24,7 +24,7 @@ export const arenaSettingsSchema = z.object({
     }
   }, "Horário inválido (use HH:MM)"),
   timezone: z.string().refine(isValidTimeZone, "Fuso horário inválido"),
-  max_participants: z.coerce.number().int().min(2).max(20000),
+  max_participants: z.coerce.number().int().min(2).max(1_000_000),
   game_speed: z.coerce.number().min(0.25).max(3),
   obstacle_count: z.coerce.number().int().min(0).max(30),
   sound_enabled: z.boolean(),

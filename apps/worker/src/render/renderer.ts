@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { EngineParticipant, MatchOutcome } from "@follower-arena/game-engine";
+import { PHOTO_LIMIT, survivorsAt, type EngineParticipant, type MatchOutcome } from "@follower-arena/game-engine";
 import puppeteer from "puppeteer-core";
 import { GAME_DIST_DIR } from "../config";
 import { muxAudio, startVideoEncoder } from "./ffmpeg";
@@ -16,7 +16,10 @@ import { serveDirectory } from "./static-server";
 
 /** O que o jogo recebe (mesmos nomes de GameOptions em apps/game/src/options.ts). */
 export interface InjectedMatch {
-  participants: EngineParticipant[];
+  /** Todos, na ordem dos slots; ou, com multidão, só quem chega à fase com fotos (com `slot`). */
+  participants: (EngineParticipant & { slot?: number })[];
+  /** Com multidão: total de participantes (a lista acima vem parcial). */
+  participantCount?: number;
   seed: number;
   speed: number;
   obstacleCount: number;
@@ -122,10 +125,20 @@ export async function renderMatchVideo(opts: RenderOptions): Promise<RenderResul
   const tmp = await mkdtemp(join(tmpdir(), "follower-arena-"));
   const videoOnly = join(tmp, "video.mp4");
   const audioFile = join(tmp, "audio.wav");
-  const pre = await prefetchAvatars(opts.match.participants, { mountPath: "/avatars/", dir: opts.avatarCacheDir });
+  // Multidão: as fotos só aparecem quando restam até PHOTO_LIMIT, então só baixa as de quem chega lá
+  // e o navegador só recebe essas pessoas (com 1 milhão, a lista inteira não caberia na página)
+  let participants: InjectedMatch["participants"] = opts.match.participants;
+  let participantCount: number | undefined;
+  if (participants.length > PHOTO_LIMIT) {
+    const m = opts.match;
+    const keep = survivorsAt(participants, { seed: m.seed, speed: m.speed, obstacleCount: m.obstacleCount, battleSeconds: m.battleSeconds });
+    participantCount = participants.length;
+    participants = keep.map((slot) => ({ ...m.participants[slot]!, slot }));
+  }
+  const pre = await prefetchAvatars(participants, { mountPath: "/avatars/", dir: opts.avatarCacheDir });
   const tPhotos = performance.now();
   const server = await serveDirectory(GAME_DIST_DIR, { "/avatars/": pre.dir });
-  const match: InjectedMatch = { ...opts.match, participants: pre.participants };
+  const match: InjectedMatch = { ...opts.match, participants: pre.participants, participantCount };
   const browser = await puppeteer.launch({
     executablePath: findChrome(),
     headless: true,

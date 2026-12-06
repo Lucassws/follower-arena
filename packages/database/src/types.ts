@@ -137,6 +137,9 @@ export interface MatchRow {
   duration_ms: number | null;
   ticks: number | null;
   result_fingerprint: number | null;
+  /** Partida gigante: lista congelada e classificação completa no Storage (bucket match-data). */
+  roster_path: string | null;
+  standings_path: string | null;
   error: string | null;
   started_at: string | null;
   simulated_at: string | null;
@@ -155,7 +158,7 @@ export interface MatchParticipantRow {
   eliminated_order: number | null;
   eliminated_at_ms: number | null;
   final_position: number | null;
-  elimination_cause: "fell" | "spike" | null;
+  elimination_cause: "fell" | "spike" | "knockout" | null;
 }
 
 export interface MatchResultRow {
@@ -366,6 +369,22 @@ export type Database = {
       start_match: {
         Args: { p_match_id: string; p_participants: Json; p_engine_version: string };
         Returns: number;
+      };
+      start_match_large: {
+        Args: { p_match_id: string; p_count: number; p_roster_path: string; p_engine_version: string };
+        Returns: number;
+      };
+      record_match_outcome_large: {
+        Args: {
+          p_match_id: string;
+          p_engine_version: string;
+          p_ticks: number;
+          p_duration_ms: number;
+          p_fingerprint: number;
+          p_top: Json;
+          p_standings_path: string;
+        };
+        Returns: string;
       };
       record_match_outcome: {
         Args: {

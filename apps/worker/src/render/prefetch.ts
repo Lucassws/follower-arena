@@ -48,8 +48,8 @@ async function pruneCache(dir: string) {
   }
 }
 
-export interface PrefetchResult {
-  participants: EngineParticipant[];
+export interface PrefetchResult<T extends EngineParticipant = EngineParticipant> {
+  participants: T[];
   fetched: number;
   cached: number;
   failed: number;
@@ -57,10 +57,10 @@ export interface PrefetchResult {
   dir: string;
 }
 
-export async function prefetchAvatars(
-  participants: EngineParticipant[],
+export async function prefetchAvatars<T extends EngineParticipant>(
+  participants: T[],
   opts: { mountPath: string; dir?: string; concurrency?: number; timeoutMs?: number },
-): Promise<PrefetchResult> {
+): Promise<PrefetchResult<T>> {
   const dir = opts.dir ?? avatarCacheDir();
   await mkdir(dir, { recursive: true });
   await pruneCache(dir);

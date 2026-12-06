@@ -23,4 +23,12 @@ export const nf = new Intl.NumberFormat("pt-BR");
 export const CAUSE_TEXT = {
   fell: "caiu da arena",
   spike: "estourou no espinho",
+  knockout: "foi nocauteado",
 } as const;
+
+/** Cor do anel de vida: verde → amarelo → vermelho. */
+export function hpColor(hp: number): number {
+  if (hp > 60) return 0x22c55e;
+  if (hp > 30) return 0xfacc15;
+  return 0xef4444;
+}

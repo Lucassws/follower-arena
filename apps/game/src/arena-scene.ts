@@ -1,8 +1,11 @@
 import {
   ArenaSimulation,
+  PHOTO_LIMIT,
   TICK_RATE,
   WORLD,
+  type ArenaEventKind,
   type Elimination,
+  type EventNotice,
   type Impact,
   type MatchOutcome,
 } from "@follower-arena/game-engine";
@@ -12,7 +15,7 @@ import { ATLAS_KEY, avatarColor, buildAvatarAtlas, hiResAvatar } from "./avatars
 import type { GameOptions } from "./options";
 import { showPodium } from "./podium";
 import type { Sfx } from "./sounds";
-import { CAUSE_TEXT, COLORS, FONT, nf } from "./theme";
+import { COLORS, FONT, hpColor, nf } from "./theme";
 
 type Phase = "intro" | "battle" | "finale" | "podium" | "done";
 
@@ -21,6 +24,21 @@ const MAX_STEPS_PER_FRAME = 4;
 const HIRES_THRESHOLD = 12; // troca para avatares em alta quando restam até 12
 const MAX_FX_PER_FRAME = 24;
 const MAX_FLYING = 80;
+/** O anel de vida aparece quando as bolinhas já são grandes o bastante para ver. */
+const RING_MAX_ALIVE = 600;
+const RING_MIN_RADIUS = 5;
+/** Área da "poeira" (multidão): um quadrado em volta da arena. */
+const DUST_SIZE = 1080;
+const DUST_X = WORLD.centerX - DUST_SIZE / 2;
+const DUST_Y = WORLD.centerY - DUST_SIZE / 2;
+
+const BANNERS: Record<ArenaEventKind, { text: string; color: string; size: number; sound: Parameters<Sfx["play"]>[0] }> = {
+  bomb: { text: "BOMBA!", color: "#f87171", size: 96, sound: "beep" },
+  blackhole: { text: "BURACO NEGRO!", color: "#c4b5fd", size: 88, sound: "warp" },
+  heart: { text: "VIDA EXTRA!", color: "#f9a8d4", size: 92, sound: "reveal" },
+  spinner: { text: "NOVA RODA!", color: "#a78bfa", size: 92, sound: "boing" },
+  shrink: { text: "A ARENA ESTÁ FECHANDO!", color: "#fca5a5", size: 68, sound: "alarm" },
+};
 
 /** Ângulo entre a e b (fração t), pelo caminho mais curto. */
 const lerpAngle = (a: number, b: number, t: number) => {
@@ -36,13 +54,23 @@ export interface ArenaSceneEvents {
 
 export class ArenaScene extends Phaser.Scene {
   private sim!: ArenaSimulation;
-  private sprites: Phaser.GameObjects.Sprite[] = [];
-  private labels = new Map<number, Phaser.GameObjects.Text>();
+  /** Bolinhas com foto (por slot). Com multidão, só existem depois que a arena esvazia. */
+  private sprites: (Phaser.GameObjects.Sprite | undefined)[] = [];
+  private spritesReady = false;
   private hiRes = new Set<number>();
   private colors: number[] = [];
 
+  // Poeira: cada bolinha vira 1 a 3 pixels desenhados direto numa textura
+  private dustTex?: Phaser.Textures.CanvasTexture;
+  private dustImage?: Phaser.GameObjects.Image;
+  private dustData?: ImageData;
+  private dustU32?: Uint32Array;
+  private dustColors?: Uint32Array;
+
   private wall!: Phaser.GameObjects.Graphics;
   private obstaclesGfx!: Phaser.GameObjects.Graphics;
+  private eventsGfx!: Phaser.GameObjects.Graphics;
+  private ringsGfx!: Phaser.GameObjects.Graphics;
   private finalistsGfx!: Phaser.GameObjects.Graphics;
   private burst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -50,8 +78,7 @@ export class ArenaScene extends Phaser.Scene {
   private aliveText!: Phaser.GameObjects.Text;
   private aliveLabel!: Phaser.GameObjects.Text;
   private elimText!: Phaser.GameObjects.Text;
-  private feed: Phaser.GameObjects.Text[] = [];
-  private feedLines: string[] = [];
+  private banner!: Phaser.GameObjects.Text;
 
   private phase: Phase = "intro";
   private acc = 0;
@@ -62,6 +89,7 @@ export class ArenaScene extends Phaser.Scene {
   private py!: Float64Array;
   private prevGap = 0;
   private prevAngles: number[] = [];
+  private prevArena: number = WORLD.arenaRadius;
   private alpha = 1;
   private flying = 0;
   private bumperFlash = new Map<number, number>();
@@ -95,17 +123,19 @@ export class ArenaScene extends Phaser.Scene {
     this.makeTextures();
     this.drawBackground();
 
-    const atlas = buildAvatarAtlas(this, o.participants, this.photos);
-    this.colors = o.participants.map((p) => avatarColor(p));
-    for (let i = 0; i < this.sim.n; i++) {
-      const s = this.add.sprite(this.sim.x[i]!, this.sim.y[i]!, ATLAS_KEY, atlas.frame(i)).setDepth(10);
-      s.setDisplaySize(this.sim.r[i]! * 2, this.sim.r[i]! * 2);
-      this.sprites.push(s);
-    }
+    // Anônimos (multidão que não chega à fase com fotos): cor pelo slot
+    this.colors = o.participants.map((p, i) =>
+      p.username ? avatarColor(p) : Phaser.Display.Color.HSLToColor(((i * 137.508) % 360) / 360, 0.75, 0.6).color,
+    );
+    this.sprites = new Array(this.sim.n);
+    if (this.sim.n <= PHOTO_LIMIT) this.makeSprites(this.sim.aliveSlots());
+    else this.createDust();
 
     this.obstaclesGfx = this.add.graphics().setDepth(5);
-    this.wall = this.add.graphics().setDepth(20);
+    this.eventsGfx = this.add.graphics().setDepth(6);
     this.finalistsGfx = this.add.graphics().setDepth(9);
+    this.ringsGfx = this.add.graphics().setDepth(11);
+    this.wall = this.add.graphics().setDepth(20);
 
     this.burst = this.add
       .particles(0, 0, "spark", {
@@ -161,7 +191,7 @@ export class ArenaScene extends Phaser.Scene {
     ctx.fillRect(0, 0, W, H);
     for (const [x, y, rad, color] of [
       [100, 150, 700, "rgba(139,92,246,0.22)"],
-      [1000, 1900, 800, "rgba(59,130,246,0.20)"],
+      [1000, 1900, 800, "rgba(236,72,153,0.16)"],
     ] as const) {
       const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
       rg.addColorStop(0, color);
@@ -186,6 +216,40 @@ export class ArenaScene extends Phaser.Scene {
     }
     bg.refresh();
     this.add.image(0, 0, "bg").setOrigin(0).setDepth(0);
+  }
+
+  /** Multidão: textura onde cada bolinha é um pontinho colorido. */
+  private createDust() {
+    const tex = this.textures.createCanvas("dust", DUST_SIZE, DUST_SIZE)!;
+    this.dustTex = tex;
+    this.dustData = tex.getContext().createImageData(DUST_SIZE, DUST_SIZE);
+    this.dustU32 = new Uint32Array(this.dustData.data.buffer);
+    this.dustColors = new Uint32Array(this.sim.n);
+    for (let i = 0; i < this.sim.n; i++) {
+      const c = this.colors[i]!;
+      // ImageData é RGBA na memória = ABGR num Uint32 (little-endian)
+      this.dustColors[i] = (0xff << 24) | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff);
+    }
+    this.dustImage = this.add.image(DUST_X, DUST_Y, "dust").setOrigin(0).setDepth(10);
+  }
+
+  /** Cria as bolinhas com foto (todas no início, ou as sobreviventes quando a multidão diminui). */
+  private makeSprites(slots: readonly number[]) {
+    const atlas = buildAvatarAtlas(this, this.opts.participants, this.photos, slots);
+    for (const i of slots) {
+      const s = this.add.sprite(this.drawX(i), this.drawY(i), ATLAS_KEY, atlas.frame(i)).setDepth(10);
+      s.setDisplaySize(this.sim.r[i]! * 2, this.sim.r[i]! * 2);
+      this.sprites[i] = s;
+    }
+    this.spritesReady = true;
+    if (this.dustImage) {
+      // Transição suave: a poeira some enquanto as fotos aparecem
+      const dust = this.dustImage;
+      this.tweens.add({ targets: dust, alpha: 0, duration: 400, onComplete: () => dust.destroy() });
+      for (const i of slots) this.sprites[i]!.setAlpha(0);
+      this.tweens.add({ targets: slots.map((i) => this.sprites[i]!), alpha: 1, duration: 400 });
+      this.dustImage = undefined;
+    }
   }
 
   private createHud() {
@@ -221,20 +285,19 @@ export class ArenaScene extends Phaser.Scene {
       .text(W / 2, 420, "0 eliminados", { fontFamily: FONT, fontSize: "34px", fontStyle: "700", color: "#fca5a5" })
       .setOrigin(0.5)
       .setDepth(50);
-    for (let k = 0; k < 4; k++) {
-      this.feed.push(
-        this.add
-          .text(W / 2, 1600 + k * 62, "", {
-            fontFamily: FONT,
-            fontSize: "36px",
-            fontStyle: "700",
-            color: "#ffffff",
-          })
-          .setOrigin(0.5)
-          .setAlpha(1 - k * 0.22)
-          .setDepth(50),
-      );
-    }
+    this.banner = this.add
+      .text(W / 2, 1680, "", {
+        fontFamily: FONT,
+        fontSize: "92px",
+        fontStyle: "900",
+        color: "#ffffff",
+        stroke: "#0b0820",
+        strokeThickness: 14,
+        align: "center",
+      })
+      .setOrigin(0.5)
+      .setDepth(55)
+      .setAlpha(0);
   }
 
   // ---------------------------------------------------------------------------
@@ -273,7 +336,7 @@ export class ArenaScene extends Phaser.Scene {
         fontSize: "260px",
         fontStyle: "900",
         color: "#ffffff",
-        stroke: "#1d4ed8",
+        stroke: "#6d28d9",
         strokeThickness: 18,
       })
       .setOrigin(0.5)
@@ -323,20 +386,16 @@ export class ArenaScene extends Phaser.Scene {
     this.phase = "podium";
     const outcome = this.sim.outcome();
     const winnerSlot = outcome.standings[0]!.slot;
-    const sprite = this.sprites[winnerSlot]!;
+    const sprite = this.sprites[winnerSlot];
     this.sfx.play("pop", 1.3);
     this.cameras.main.flash(300, 250, 204, 21);
     this.aliveText.setText("1");
     this.aliveLabel.setText("CAMPEÃO");
-    this.tweens.add({ targets: sprite, scale: sprite.scale * 1.4, duration: 600, yoyo: true, ease: "Sine.easeInOut" });
+    if (sprite) this.tweens.add({ targets: sprite, scale: sprite.scale * 1.4, duration: 600, yoyo: true, ease: "Sine.easeInOut" });
 
     this.time.delayedCall(1500, () => {
       // Limpa a arena por trás do pódio
-      this.tweens.add({
-        targets: [...this.feed, ...this.labels.values(), this.elimText],
-        alpha: 0,
-        duration: 400,
-      });
+      this.tweens.add({ targets: [this.elimText, this.banner], alpha: 0, duration: 400 });
       const entries = outcome.standings.slice(0, 3).map((s) => ({
         participant: this.opts.participants[s.slot]!,
         texture: hiResAvatar(this, this.opts.participants[s.slot]!, s.slot, this.photos.get(s.slot)),
@@ -373,15 +432,20 @@ export class ArenaScene extends Phaser.Scene {
         const res = this.sim.step();
         this.handleEliminations(res.eliminations);
         this.handleImpacts(res.impacts);
+        this.handleEvents(res.events);
         if (res.reachedFinalThree && this.sim.aliveCount > 1) this.enterFinale();
       }
       if (steps === MAX_STEPS_PER_FRAME) this.acc = 0; // não acumula atraso se a máquina engasgar
+      if (!this.spritesReady && this.sim.aliveCount <= PHOTO_LIMIT) this.makeSprites(this.sim.aliveSlots());
       if (this.sim.finished && (this.phase === "battle" || this.phase === "finale")) this.finish();
     }
     this.alpha = (this.phase === "battle" || this.phase === "finale") && !this.sim.finished ? Math.min(1, this.acc / STEP_MS) : 1;
-    this.syncSprites();
+    if (this.spritesReady) this.syncSprites();
+    else this.drawDust();
     this.drawWall();
     this.drawObstacles();
+    this.drawEvents();
+    this.drawRings();
     this.drawFinalists();
   }
 
@@ -390,6 +454,7 @@ export class ArenaScene extends Phaser.Scene {
     this.py.set(this.sim.y);
     this.prevGap = this.sim.gapAngle;
     this.prevAngles = this.sim.obstacles.map((o) => o.angle);
+    this.prevArena = this.sim.arenaRadius;
   }
 
   /** Posição desenhada da bolinha i (entre o passo anterior e o atual). */
@@ -401,11 +466,35 @@ export class ArenaScene extends Phaser.Scene {
     return this.py[i]! + (this.sim.y[i]! - this.py[i]!) * this.alpha;
   }
 
+  private drawDust() {
+    const u32 = this.dustU32!;
+    const colors = this.dustColors!;
+    u32.fill(0);
+    const live = this.sim.liveView();
+    for (let k = 0; k < live.length; k++) {
+      const i = live[k]!;
+      const x = Math.round(this.drawX(i)) - DUST_X;
+      const y = Math.round(this.drawY(i)) - DUST_Y;
+      const r = this.sim.r[i]!;
+      const size = r >= 2.5 ? 3 : r >= 1.5 ? 2 : 1;
+      if (x < 0 || y < 0 || x + size > DUST_SIZE || y + size > DUST_SIZE) continue;
+      const c = colors[i]!;
+      for (let dy = 0; dy < size; dy++) {
+        const row = (y + dy) * DUST_SIZE + x;
+        for (let dx = 0; dx < size; dx++) u32[row + dx] = c;
+      }
+    }
+    this.dustTex!.getContext().putImageData(this.dustData!, 0, 0);
+    this.dustTex!.refresh();
+  }
+
   private syncSprites() {
     const sim = this.sim;
-    for (let i = 0; i < sim.n; i++) {
-      if (!sim.alive[i]) continue;
-      const s = this.sprites[i]!;
+    const live = sim.liveView();
+    for (let k = 0; k < live.length; k++) {
+      const i = live[k]!;
+      const s = this.sprites[i];
+      if (!s) continue;
       s.setPosition(this.drawX(i), this.drawY(i));
       const d = sim.r[i]! * 2;
       if (Math.abs(s.displayWidth - d) > 0.25) s.setDisplaySize(d, d);
@@ -413,46 +502,53 @@ export class ArenaScene extends Phaser.Scene {
 
     if (sim.aliveCount <= HIRES_THRESHOLD) {
       for (const i of sim.aliveSlots()) {
-        if (this.hiRes.has(i)) continue;
+        const s = this.sprites[i];
+        if (!s || this.hiRes.has(i)) continue;
         this.hiRes.add(i);
-        const s = this.sprites[i]!;
         const d = s.displayWidth;
         s.setTexture(hiResAvatar(this, this.opts.participants[i]!, i, this.photos.get(i)));
         s.setDisplaySize(d, d);
       }
     }
+  }
 
-    if (sim.aliveCount <= this.opts.labelThreshold && this.phase !== "podium") {
-      for (const i of sim.aliveSlots()) {
-        let label = this.labels.get(i);
-        if (!label) {
-          label = this.add
-            .text(0, 0, `@${this.opts.participants[i]!.username}`, {
-              fontFamily: FONT,
-              fontSize: "24px",
-              fontStyle: "800",
-              color: "#ffffff",
-              stroke: "#000000",
-              strokeThickness: 5,
-            })
-            .setOrigin(0.5, 0)
-            .setDepth(40)
-            .setAlpha(0);
-          this.tweens.add({ targets: label, alpha: 1, duration: 400 });
-          this.labels.set(i, label);
-        }
-        const r = sim.r[i]!;
-        // Tamanho em passos de 2 px: evita redesenhar o texto a cada quadro enquanto a bolinha cresce
-        const size = 2 * Math.round(Math.min(40, Math.max(16, r * 0.6)) / 2);
-        if (label.style.fontSize !== `${size}px`) label.setFontSize(size);
-        label.setPosition(this.drawX(i), this.drawY(i) + r + 4);
-      }
+  /** Espessura do anel de vida para uma bolinha de raio r. */
+  private ringWidth(r: number) {
+    return Math.max(2.5, Math.min(12, r * 0.16));
+  }
+
+  /** Anel de vida em volta da foto: esvazia (e fica amarelo, depois vermelho) a cada golpe. */
+  private drawRings() {
+    const g = this.ringsGfx.clear();
+    if (!this.spritesReady || this.phase === "podium" || this.phase === "done" || this.sim.aliveCount > RING_MAX_ALIVE) return;
+    const live = this.sim.liveView();
+    const start = -Math.PI / 2;
+    for (let k = 0; k < live.length; k++) {
+      const i = live[k]!;
+      const r = this.sim.r[i]!;
+      if (r < RING_MIN_RADIUS) continue;
+      const w = this.ringWidth(r);
+      const rr = r + w / 2;
+      const x = this.drawX(i);
+      const y = this.drawY(i);
+      const hp = Math.max(0, Math.min(100, this.sim.hp[i]!));
+      g.lineStyle(w, 0x000000, 0.55).strokeCircle(x, y, rr);
+      if (hp > 0) g.lineStyle(w, hpColor(hp), 1).beginPath().arc(x, y, rr, start, start + (hp / 100) * Math.PI * 2).strokePath();
     }
   }
 
   private drawWall() {
-    const { centerX: cx, centerY: cy, arenaRadius: R } = WORLD;
+    const { centerX: cx, centerY: cy, arenaRadius: R0 } = WORLD;
+    const R = this.prevArena + (this.sim.arenaRadius - this.prevArena) * this.alpha;
     const g = this.wall.clear();
+
+    // Arena fechando: a parte de fora escurece
+    if (R < R0 - 0.5) {
+      const band = R0 - R + 14;
+      g.lineStyle(band, 0x05050d, 0.78).strokeCircle(cx, cy, R + band / 2);
+      g.lineStyle(3, COLORS.danger, 0.35).strokeCircle(cx, cy, R0 + 4);
+    }
+
     const half = this.sim.gapWidth / 2;
     const gap = lerpAngle(this.prevGap, this.sim.gapAngle, this.alpha);
     const start = gap + half;
@@ -492,6 +588,7 @@ export class ArenaScene extends Phaser.Scene {
         g.fillStyle(0xdc2626, 1).fillPoints(pts, true);
         g.fillStyle(0xfecaca, 1).fillCircle(o.x, o.y, o.radius * 0.35);
       } else {
+        if (o.halfLength < 1) return;
         const angle = lerpAngle(this.prevAngles[idx] ?? o.angle, o.angle, this.alpha);
         const dx = Math.cos(angle) * o.halfLength;
         const dy = Math.sin(angle) * o.halfLength;
@@ -503,6 +600,54 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
+  /** Bombas (com contagem), buracos negros e corações. */
+  private drawEvents() {
+    const g = this.eventsGfx.clear();
+    if (this.phase === "podium" || this.phase === "done") return;
+    const now = this.time.now;
+    const tick = this.sim.tick;
+    for (const ev of this.sim.activeEvents) {
+      const life = ev.endTick - ev.startTick;
+      const left = Math.max(0, (ev.endTick - tick) / life);
+      const grow = Math.min(1, (tick - ev.startTick) / 20);
+      if (ev.kind === "bomb") {
+        // Quanto menos tempo, mais rápido pisca
+        const pulse = 0.5 + 0.5 * Math.sin(now * (0.012 + 0.03 * (1 - left)));
+        g.fillStyle(COLORS.danger, (0.06 + 0.1 * pulse) * grow).fillCircle(ev.x, ev.y, ev.radius);
+        g.lineStyle(3, COLORS.danger, 0.55 * grow).strokeCircle(ev.x, ev.y, ev.radius);
+        const s = 30 * grow;
+        g.fillStyle(0x111827, 1).fillCircle(ev.x, ev.y, s);
+        g.lineStyle(4, 0x6b7280, 1).strokeCircle(ev.x, ev.y, s);
+        g.fillStyle(0xffffff, 0.35).fillCircle(ev.x - s * 0.35, ev.y - s * 0.35, s * 0.25);
+        g.lineStyle(5, 0xd6d3d1, 1).lineBetween(ev.x + s * 0.5, ev.y - s * 0.7, ev.x + s * 0.85, ev.y - s * 1.15);
+        g.fillStyle(0xfacc15, 0.6 + 0.4 * pulse).fillCircle(ev.x + s * 0.88, ev.y - s * 1.2, 6 + 4 * pulse);
+        g.lineStyle(6, COLORS.danger, 1).beginPath().arc(ev.x, ev.y, s + 9, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).strokePath();
+      } else if (ev.kind === "blackhole") {
+        const fade = Math.min(grow, Math.min(1, left * 6));
+        const spin = now * 0.006;
+        g.lineStyle(2, COLORS.violet, 0.18 * fade).strokeCircle(ev.x, ev.y, ev.radius * 0.35);
+        for (let k = 0; k < 4; k++) {
+          const rad = (34 + k * 18) * fade;
+          g.lineStyle(6 - k, k % 2 ? 0xec4899 : COLORS.violet, (0.75 - k * 0.15) * fade)
+            .beginPath()
+            .arc(ev.x, ev.y, rad, spin * (1 + k * 0.3) + k, spin * (1 + k * 0.3) + k + Math.PI * 1.3)
+            .strokePath();
+        }
+        g.fillStyle(0x000000, 1).fillCircle(ev.x, ev.y, 26 * fade);
+        g.lineStyle(3, COLORS.violetLight, fade).strokeCircle(ev.x, ev.y, 26 * fade);
+      } else if (ev.kind === "heart") {
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+        const s = ev.radius * grow * (1 + 0.12 * pulse) * Math.min(1, left * 8);
+        g.fillStyle(0xf472b6, 0.25).fillCircle(ev.x, ev.y, s * 1.9);
+        g.fillStyle(0xf472b6, 1)
+          .fillCircle(ev.x - s * 0.5, ev.y - s * 0.25, s * 0.56)
+          .fillCircle(ev.x + s * 0.5, ev.y - s * 0.25, s * 0.56)
+          .fillTriangle(ev.x - s * 1.03, ev.y - s * 0.08, ev.x + s * 1.03, ev.y - s * 0.08, ev.x, ev.y + s * 1.05);
+        g.fillStyle(0xffffff, 0.55).fillCircle(ev.x - s * 0.55, ev.y - s * 0.4, s * 0.18);
+      }
+    }
+  }
+
   /** Destaque das 3 últimas bolinhas. */
   private drawFinalists() {
     const g = this.finalistsGfx.clear();
@@ -512,10 +657,11 @@ export class ArenaScene extends Phaser.Scene {
     const color = COLORS.gold;
     this.sim.aliveSlots().forEach((i) => {
       const r = this.sim.r[i]!;
+      const ring = r + this.ringWidth(r);
       const x = this.drawX(i);
       const y = this.drawY(i);
-      g.fillStyle(color, 0.12 + 0.1 * pulse).fillCircle(x, y, r + 26 + 8 * pulse);
-      g.lineStyle(6, color, 0.9).strokeCircle(x, y, r + 8);
+      g.fillStyle(color, 0.12 + 0.1 * pulse).fillCircle(x, y, ring + 22 + 8 * pulse);
+      g.lineStyle(5, color, 0.9).strokeCircle(x, y, ring + 7);
     });
   }
 
@@ -528,15 +674,12 @@ export class ArenaScene extends Phaser.Scene {
     let fx = 0;
     const late = this.sim.aliveCount < 20;
     for (const e of list) {
-      const sprite = this.sprites[e.slot]!;
-      this.labels.get(e.slot)?.destroy();
-      this.labels.delete(e.slot);
-      const p = this.opts.participants[e.slot]!;
-
+      const sprite = this.sprites[e.slot];
       if (fx++ < MAX_FX_PER_FRAME) {
         this.burst.particleTint = this.colors[e.slot]!;
-        this.burst.explode(late ? 40 : 10, e.x, e.y);
+        this.burst.explode(late ? 40 : sprite ? 10 : 3, e.x, e.y);
       }
+      if (!sprite) continue;
       if (e.cause === "fell" && this.flying < MAX_FLYING) {
         this.flying++;
         this.tweens.add({
@@ -555,15 +698,10 @@ export class ArenaScene extends Phaser.Scene {
       } else {
         sprite.setVisible(false);
       }
-
-      if (late) {
-        this.cameras.main.shake(180, 0.006);
-        this.pushFeed(`@${p.username} ${CAUSE_TEXT[e.cause]}`);
-      } else if (fx <= 2) {
-        this.pushFeed(`@${p.username} ${CAUSE_TEXT[e.cause]}`);
-      }
+      if (late) this.cameras.main.shake(180, 0.006);
     }
-    this.sfx.play(list[0]!.cause === "spike" ? "spike" : list[0]!.cause === "fell" ? "whoosh" : "pop", late ? 1.2 : 0.6);
+    const cause = list[0]!.cause;
+    this.sfx.play(cause === "spike" ? "spike" : cause === "fell" ? "whoosh" : "pop", late ? 1.2 : 0.6);
     if (late) this.sfx.play("pop", 1);
 
     this.aliveText.setText(nf.format(this.sim.aliveCount));
@@ -576,6 +714,7 @@ export class ArenaScene extends Phaser.Scene {
     let strongest: Impact | null = null;
     let shown = 0;
     for (const imp of list) {
+      if (imp.kind === "bomb") continue;
       if (imp.kind === "bumper") {
         const idx = this.sim.obstacles.findIndex((o) => o.kind === "bumper" && Math.hypot(o.x - imp.x, o.y - imp.y) < o.radius + 4);
         if (idx >= 0) this.bumperFlash.set(idx, this.time.now);
@@ -593,9 +732,45 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private pushFeed(line: string) {
-    this.feedLines.unshift(line);
-    this.feedLines.length = Math.min(this.feedLines.length, this.feed.length);
-    this.feed.forEach((t, k) => t.setText(this.feedLines[k] ?? ""));
+  private handleEvents(list: EventNotice[]) {
+    for (const ev of list) {
+      if (ev.phase === "spawn") {
+        this.showBanner(ev.kind);
+        this.sparks.explode(16, ev.x, ev.y);
+      } else if (ev.phase === "explode") {
+        this.burst.particleTint = 0xf97316;
+        this.burst.explode(70, ev.x, ev.y);
+        this.cameras.main.shake(260, 0.012);
+        this.cameras.main.flash(120, 255, 140, 60);
+        this.sfx.play("boom", 1);
+      } else if (ev.phase === "pickup" && ev.slot !== undefined) {
+        const x = this.drawX(ev.slot);
+        const y = this.drawY(ev.slot);
+        this.burst.particleTint = 0x22c55e;
+        this.burst.explode(24, x, y);
+        const plus = this.add
+          .text(x, y - this.sim.r[ev.slot]! - 10, "+VIDA", {
+            fontFamily: FONT,
+            fontSize: "40px",
+            fontStyle: "900",
+            color: "#4ade80",
+            stroke: "#052e16",
+            strokeThickness: 8,
+          })
+          .setOrigin(0.5)
+          .setDepth(45);
+        this.tweens.add({ targets: plus, y: plus.y - 70, alpha: 0, duration: 900, onComplete: () => plus.destroy() });
+        this.sfx.play("heal", 1);
+      }
+    }
+  }
+
+  private showBanner(kind: ArenaEventKind) {
+    const b = BANNERS[kind];
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setText(b.text).setColor(b.color).setFontSize(b.size).setAlpha(1).setScale(0.5);
+    this.tweens.add({ targets: this.banner, scale: 1, duration: 280, ease: "Back.easeOut" });
+    this.tweens.add({ targets: this.banner, alpha: 0, duration: 400, delay: 1300 });
+    this.sfx.play(b.sound, 1);
   }
 }
