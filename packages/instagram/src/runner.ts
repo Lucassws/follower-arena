@@ -20,6 +20,14 @@ export async function ingestEvents(db: ServiceClient, events: InstagramEvent[]):
   if (error) throw new Error(`Conta do Instagram: ${error.message}`);
   const accountOf = new Map((creds ?? []).map((c) => [c.ig_user_id, c.social_account_id]));
 
+  // Evento de um perfil que não bate com a conta conectada: deixa rastro em Logs (senão some sem explicação)
+  const unknown = igIds.filter((id) => !accountOf.has(id));
+  if (unknown.length) {
+    const msg = `Chegou evento do Instagram para um perfil que não está conectado (ID ${unknown.join(", ")}). Clique em Reconectar em Configurações.`;
+    console.warn(`[instagram] ${msg}`);
+    await db.from("automation_logs").insert({ source: "instagram", level: "warn", message: msg, context: { ids: unknown } });
+  }
+
   const rows = events.flatMap((e) => {
     const social_account_id = accountOf.get(e.accountId);
     if (!social_account_id) return [];

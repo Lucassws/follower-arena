@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
 
   const raw = await request.text();
   if (!verifySignature(raw, request.headers.get("x-hub-signature-256"), config.appSecret)) {
+    console.warn("[webhook instagram] assinatura inválida: confira INSTAGRAM_APP_SECRET na Vercel");
     return new Response("invalid signature", { status: 401 });
   }
 
@@ -36,10 +37,26 @@ export async function POST(request: NextRequest) {
     return new Response("bad request", { status: 400 });
   }
 
+  const events = parseWebhook(body);
+  // Resumo sem dados pessoais, para conferir nos logs da Vercel o que a Meta mandou
+  const b = body as { object?: unknown; entry?: { id?: unknown; changes?: { field?: unknown }[]; messaging?: unknown[] }[] };
+  console.log(
+    "[webhook instagram] recebido",
+    JSON.stringify({
+      object: b?.object,
+      entries: (Array.isArray(b?.entry) ? b.entry : []).map((e) => ({
+        id: e?.id,
+        changes: Array.isArray(e?.changes) ? e.changes.map((c) => c?.field) : [],
+        messaging: Array.isArray(e?.messaging) ? e.messaging.length : 0,
+      })),
+      events: events.length,
+    }),
+  );
+
   const db = createServiceClient();
   let ids: string[];
   try {
-    ids = await ingestEvents(db, parseWebhook(body));
+    ids = await ingestEvents(db, events);
   } catch (err) {
     console.error("[webhook instagram]", err);
     return new Response("error", { status: 500 }); // a Meta tenta de novo

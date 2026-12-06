@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(700px 700px at 75% 10%, rgba(139, 92, 246, .55), transparent 65%),
+      radial-gradient(600px 600px at 15% 100%, rgba(236, 72, 153, .40), transparent 65%),
+      #0d0b1a;
+    display: grid; place-items: center;
+  }
+</style>
+</head>
+<body>
+<!-- O Instagram corta a foto em círculo: tudo fica dentro do círculo central -->
+<svg width="820" height="820" viewBox="0 0 330 330">
+  <defs>
+    <radialGradient id="floor" cx="50%" cy="42%" r="62%">
+      <stop offset="0" stop-color="#2e2458"/><stop offset="1" stop-color="#120e24"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="35%" cy="30%"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
+    <radialGradient id="b2" cx="35%" cy="30%"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#2563eb"/></radialGradient>
+    <radialGradient id="b3" cx="35%" cy="30%"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#16a34a"/></radialGradient>
+    <radialGradient id="b4" cx="35%" cy="30%"><stop offset="0" stop-color="#f9a8d4"/><stop offset="1" stop-color="#db2777"/></radialGradient>
+    <radialGradient id="b6" cx="35%" cy="30%"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#ea580c"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <circle cx="165" cy="165" r="148" fill="url(#floor)"/>
+  <circle cx="165" cy="165" r="148" fill="none" stroke="url(#ring)" stroke-width="12"
+          stroke-dasharray="830 100" stroke-linecap="round" transform="rotate(-62 165 165)"/>
+
+  <g fill="#e9e4ff" opacity=".85" transform="translate(165 165)">
+    <polygon points="-10,-136 10,-136 0,-112" transform="rotate(15)"/>
+    <polygon points="-10,-136 10,-136 0,-112" transform="rotate(75)"/>
+    <polygon points="-10,-136 10,-136 0,-112" transform="rotate(135)"/>
+    <polygon points="-10,-136 10,-136 0,-112" transform="rotate(195)"/>
+    <polygon points="-10,-136 10,-136 0,-112" transform="rotate(255)"/>
+  </g>
+
+  <!-- adversárias pequenas -->
+  <circle cx="92" cy="110" r="22" fill="url(#b2)"/>
+  <circle cx="246" cy="128" r="18" fill="url(#b3)"/>
+  <circle cx="84" cy="218" r="17" fill="url(#b6)"/>
+  <circle cx="248" cy="206" r="19" fill="url(#b4)"/>
+
+  <!-- campeã com coroa -->
+  <g filter="url(#glow)">
+    <circle cx="165" cy="182" r="58" fill="url(#gold)" stroke="#fff" stroke-width="6"/>
+  </g>
+  <ellipse cx="146" cy="160" rx="18" ry="11" fill="#fff" opacity=".45" transform="rotate(-30 146 160)"/>
+  <path d="M131 126 L135 94 L151 110 L165 82 L179 110 L195 94 L199 126 Z" fill="#fbbf24" stroke="#fff7d6" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="135" cy="92" r="5" fill="#fff7d6"/><circle cx="165" cy="80" r="5.5" fill="#fff7d6"/><circle cx="195" cy="92" r="5" fill="#fff7d6"/>
+</svg>
+</body>
+</html>
