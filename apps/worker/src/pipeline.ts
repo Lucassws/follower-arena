@@ -112,6 +112,8 @@ async function ensureMatch(
     const existing = await find();
     if (existing) return existing;
   }
+  // Partida de teste: o vídeo vai para o mesmo lugar das outras, mas cada novo teste apaga o anterior
+  // (feito pelo worker em discardMatches antes de chegar aqui)
   const res = await db
     .from("matches")
     .insert({
@@ -340,6 +342,36 @@ export async function renderMatch(
   } finally {
     await rm(outFile, { force: true });
   }
+}
+
+/**
+ * Apaga partidas inteiras: classificação, pódio, vídeo e arquivos (cascata no banco + Storage).
+ * Usado pela partida de teste (cada teste substitui o anterior) e por "rodar a partida do dia de novo".
+ * `keep`: partida que NÃO pode ser apagada (a nova, quando a tarefa é retomada depois de uma falha).
+ */
+export async function discardMatches(
+  db: ServiceClient,
+  accountId: string,
+  kind: MatchKind,
+  opts: { date?: string; keep?: string } = {},
+): Promise<number> {
+  let q = db.from("matches").select("id, roster_path, standings_path").eq("social_account_id", accountId).eq("kind", kind);
+  if (opts.date) q = q.eq("match_date", opts.date);
+  const old = check(await q, "Erro ao buscar a partida anterior").filter((m) => m.id !== opts.keep);
+  if (!old.length) return 0;
+  const ids = old.map((m) => m.id);
+
+  const jobs = check(await db.from("render_jobs").select("video_path").in("match_id", ids), "Erro ao buscar o vídeo anterior");
+  const videos = jobs.map((j) => j.video_path).filter((p): p is string => !!p);
+  const files = old.flatMap((m) => [m.roster_path, m.standings_path]).filter((p): p is string => !!p);
+  // Arquivo que não sai do Storage não impede a nova partida: só fica registrado
+  for (const [bucket, paths] of [[VIDEOS_BUCKET, videos], [MATCH_DATA_BUCKET, files]] as const) {
+    if (!paths.length) continue;
+    const { error } = await db.storage.from(bucket).remove([...paths]);
+    if (error) await log(db, accountId, "warn", `Não foi possível apagar arquivos antigos (${bucket}): ${error.message}`);
+  }
+  checkOk(await db.from("matches").delete().in("id", ids), "Erro ao apagar a partida anterior");
+  return old.length;
 }
 
 /** Cria/retoma a partida e leva até o fim (vídeo pronto). */

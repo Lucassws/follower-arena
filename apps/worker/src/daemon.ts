@@ -15,7 +15,7 @@ import { createServiceClient } from "@follower-arena/database/server";
 import { checkConnections, processEvents, recheckFollowers } from "@follower-arena/instagram";
 import { loadRootEnv } from "./config";
 import { notify, notifyChannels, notifyOnSuccess, panelLink } from "./notify";
-import { renderMatch, runMatch } from "./pipeline";
+import { discardMatches, renderMatch, runMatch } from "./pipeline";
 import { dailyJobKey, dueDailyMatch } from "./scheduler";
 
 loadRootEnv();
@@ -112,10 +112,23 @@ async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }
       return { matchId: m.id };
     }
     case "manual_match": {
-      activity = "Partida manual";
+      const mode = payload.mode === "test" || payload.mode === "daily" ? payload.mode : "manual";
+      const date = typeof payload.date === "string" ? payload.date : undefined;
+      const keep = job.match_id ?? undefined; // tarefa retomada: a partida nova já existe e não pode ser apagada
+      if (mode === "test") {
+        activity = "Partida de teste";
+        // Cada teste substitui o anterior (partida, classificação e vídeo)
+        await discardMatches(db, job.social_account_id, "test", { keep });
+      } else if (mode === "daily") {
+        activity = "Partida do dia";
+        if (payload.replace === true && date) {
+          const n = await discardMatches(db, job.social_account_id, "daily", { date, keep });
+          if (n) await log("warn", `Partida do dia ${date} rodada de novo: os ganhadores e o vídeo anteriores foram apagados`, job.social_account_id);
+        }
+      } else activity = "Partida manual";
       const m = await runMatch(
         { accountId: job.social_account_id },
-        { kind: "manual", matchId: job.match_id ?? undefined, onMatch: rememberMatch, onProgress, db },
+        { kind: mode, date, matchId: keep, onMatch: rememberMatch, onProgress, db },
       );
       return { matchId: m.id };
     }
@@ -131,7 +144,13 @@ async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }
 async function processJob(job: JobRow) {
   currentJob = job;
   await heartbeat();
-  const label = { daily_match: "Partida diária", manual_match: "Partida manual", render_video: "Vídeo" }[job.kind];
+  const mode = (job.payload as Record<string, unknown> | null)?.mode;
+  const label =
+    job.kind === "manual_match" && mode === "test"
+      ? "Partida de teste"
+      : job.kind === "manual_match" && mode === "daily"
+        ? "Partida do dia"
+        : { daily_match: "Partida diária", manual_match: "Partida manual", render_video: "Vídeo" }[job.kind];
   console.log(`${new Date().toISOString()} ▶ ${label} (tentativa ${job.attempts}/${job.max_attempts})`);
 
   let ok = false;

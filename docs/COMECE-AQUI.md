@@ -127,7 +127,7 @@ O painel só pode ter **você** como usuário.
 
 ### 2.3 Criar as tabelas (rodar as "migrations")
 
-São 10 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
+São 11 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
 `supabase\migrations`. Rode **um por vez, nesta ordem**:
 
 1. `20261205000001_initial_schema.sql`
@@ -140,6 +140,10 @@ São 10 arquivos com as instruções que montam o banco. Eles estão na pasta do
 8. `20261205000008_reset_seed_data.sql` (permite apagar os dados de teste, Etapa 4.5)
 9. `20261205000009_unified_login.sql` (login unificado da Meta, Etapa 7)
 10. `20261205000010_arena_v2.sql` (Arena 2.0: vida, eventos e até 1 milhão de participantes)
+11. `20261206000011_test_and_rerun.sql` (botões "Rodar partida de teste" e "Rodar partida do dia")
+
+> **Já tinha rodado as anteriores?** Rode só as que faltam, na ordem. Rodar de novo uma que já foi dá erro de
+> "already exists": não tem problema, é só pular para a próxima.
 
 Para **cada** arquivo:
 
@@ -246,8 +250,9 @@ Na segunda janela:
 npm run worker
 ```
 
-Deixe rodando. No painel, **Dashboard** → deve aparecer **Worker online**. Clique em **Rodar partida agora**.
-Em alguns minutos o vídeo aparece em **Vídeos**. Assista: se a partida e o pódio aparecem, **está tudo certo**.
+Deixe rodando. No painel, **Dashboard** → deve aparecer **Worker online**. Clique em **Rodar partida de teste**.
+Em alguns minutos o vídeo aparece (link **Ver último teste** no Dashboard, ou em **Vídeos**). Assista: se a
+partida e o pódio aparecem, **está tudo certo**.
 
 ### 4.5 Limpar os dados de teste
 
@@ -299,7 +304,9 @@ A Vercel (Etapa 6) publica o painel a partir do GitHub. O repositório vai ser *
      - `NEXT_PUBLIC_SUPABASE_URL`
      - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
      - `SUPABASE_SERVICE_ROLE_KEY`
-4. Clique em **Deploy** e espere uns 3 minutos.
+4. Clique em **Deploy** e espere uns 3 minutos. (Se falhar com "you're trying to use TypeScript but do not have
+   the required package(s) installed": isso já foi corrigido no código. Confira se o GitHub tem a versão mais
+   nova e faça **Redeploy**.)
 5. **Deu certo** se aparecer "Congratulations" com uma imagem do site. Clique em **Continue to Dashboard** e
    copie o endereço em **Domains** (algo como `https://follower-arena-abc.vercel.app`). **Esse é o seu
    `PANEL_URL`.**
@@ -337,9 +344,16 @@ O guia detalhado é o arquivo [`instagram-meta.md`](instagram-meta.md) (na mesma
    - **ID do app** e **Chave secreta do app**: em **Configurações do app → Básico**;
    - **ID da configuração**: aparece depois que você cria a configuração do login (Parte 2, item 3 do guia da
      Meta; escolha **Expiração: Nunca**).
-3. Na mesma tela da configuração, registre a **URL de redirecionamento**:
-   `https://SEU-PAINEL/api/instagram/callback`
-4. **Invente** a senha do webhook: qualquer texto sem espaços, por exemplo `arena-7f3k9q2m`.
+   - Se a Meta oferecer criar uma **conta de anúncios** ou a lista de contas do Instagram vier vazia: a conta de
+     anúncios **não é necessária**. Ligue o perfil ao portfólio em business.facebook.com → Configurações →
+     Contas → Contas do Instagram → Adicionar, e na configuração do login deixe só a conta do Instagram em
+     **Ativos**.
+3. Na mesma tela da configuração, registre a **URL de redirecionamento**. É o endereço do **seu painel na
+   Vercel** + `/api/instagram/callback`, por exemplo:
+   `https://follower-arena-web-beryl.vercel.app/api/instagram/callback`
+4. **Invente** a senha do webhook (`INSTAGRAM_WEBHOOK_VERIFY_TOKEN`): qualquer texto sem espaços, por exemplo
+   `arena-7f3k9q2m`. Ela não vem de lugar nenhum: você cria e cola igualzinha no `.env`, na Vercel e no campo
+   **Token de verificação** da Meta.
 5. Coloque os 4 valores **em dois lugares**:
    - no `.env` do PC (`notepad .env`):
 
@@ -355,7 +369,8 @@ O guia detalhado é o arquivo [`instagram-meta.md`](instagram-meta.md) (na mesma
 6. **Faça o Redeploy na Vercel** (veja o quadro no fim da Etapa 6). **Sem isso o passo seguinte falha.**
 7. **Parte 3 (webhooks):** na mesma página do login unificado, item **3. Configurar webhooks**: URL
    `https://SEU-PAINEL/api/instagram/webhook` + a senha inventada → **Verificar e salvar** → assine `comments`
-   e `messages`. No seu painel, em **Configurações → Conexão com o Instagram → "Dados para o painel da Meta"**,
+   e `messages`. **Confira que os dois aparecem como "Assinado"**: se aparecer "Cancelou a assinatura", os
+   comentários não chegam (foi o que aconteceu com a gente da primeira vez). No seu painel, em **Configurações → Conexão com o Instagram → "Dados para o painel da Meta"**,
    esses endereços aparecem prontos para copiar.
 8. **Parte 4 (teste):** adicione você e uma **segunda conta sua** como testadores, aceite os convites, clique em
    **Conectar Instagram** no painel e faça o teste: com a segunda conta, siga o perfil, comente **ARENA** num
@@ -365,6 +380,10 @@ O guia detalhado é o arquivo [`instagram-meta.md`](instagram-meta.md) (na mesma
 com foto.
 
 > Até a Meta aprovar o app (Etapa 11), **só as contas de teste** conseguem participar. Isso é normal.
+
+> **Fique de olho em avisos da Meta.** Se aparecer um alerta no topo de developers.facebook.com pedindo
+> **verificação de identidade** (ou da empresa), resolva logo: enquanto estiver pendente, a Meta para de mandar
+> os comentários e ninguém recebe direct, mesmo com tudo certo no painel e no worker.
 
 ---
 
@@ -447,6 +466,37 @@ Se a Meta recusar, copie a mensagem de recusa e me mande: eu ajusto o que for pr
 3. Abra o painel (pelo celular mesmo) → **Vídeos** → baixe o vídeo do dia e poste como Reels.
 4. De vez em quando, olhe **Logs** e o Dashboard para ver se está tudo verde.
 
+### Os dois botões do Dashboard
+
+| Botão | Para quê | O que acontece se apertar de novo |
+|---|---|---|
+| **Rodar partida de teste** | Ver como o vídeo está ficando (depois de mudar configurações, por exemplo). Dá para assistir e baixar | O teste novo **apaga o anterior** (resultado e vídeo). Nunca acumula. O teste não conta como partida do dia nem aparece nos vencedores |
+| **Rodar partida do dia** | Rodar a partida **oficial** de hoje agora, sem esperar o horário. Ela vale como a do dia: no horário, o worker não roda outra | O botão vira **"Rodar partida do dia de novo"** e pergunta: *"Você já rodou a partida do dia hoje. Se rodar novamente, vai sobrescrever os dados dos atuais ganhadores e o vídeo anterior. Deseja prosseguir?"* Se confirmar, os ganhadores e o vídeo anteriores são apagados e uma nova partida é sorteada |
+
+Só roda uma partida por vez: se uma estiver na fila ou rodando, espere ela terminar.
+
+### Quando eu mudar o código (atualizar o sistema)
+
+1. Se houver **migration nova** em `supabase\migrations`, rode no SQL Editor do Supabase (como na Etapa 2.3)
+   **antes** do resto.
+2. No PowerShell, na pasta do projeto, um comando por vez:
+
+   ```powershell
+   git add -A
+   ```
+
+   ```powershell
+   git commit -m "descreva a mudança"
+   ```
+
+   ```powershell
+   git push
+   ```
+
+   A Vercel publica o painel novo sozinha (acompanhe em **Deployments**: tem que ficar **Ready**).
+3. **Reinicie o worker** para ele usar o código novo: feche a janela dele e rode `npm run worker` de novo (ou
+   reinicie o PC, se instalou a tarefa da Etapa 9).
+
 ---
 
 ## Problemas comuns
@@ -458,7 +508,14 @@ Se a Meta recusar, copie a mensagem de recusa e me mande: eu ajusto o que for pr
 | Não consigo entrar no painel | Confira e-mail/senha. Se esqueceu, rode o `admin:create` de novo com outro e-mail |
 | Painel na Vercel dá erro 500 | As 3 variáveis do Supabase estão na Vercel? Depois de adicionar, fez **Redeploy**? |
 | Meta diz que não conseguiu verificar o webhook | As variáveis `INSTAGRAM_...` estão na Vercel **e** foi feito Redeploy? A senha é exatamente igual nos dois lugares? |
-| Comentei ARENA e não chegou direct | A conta que comentou é testadora (antes da aprovação)? "Permitir acesso a mensagens" está ligado? Veja **Logs** no painel |
+| Comentei ARENA e não chegou direct | A conta que comentou é testadora (antes da aprovação)? "Permitir acesso a mensagens" está ligado? `comments` e `messages` estão **"Assinado"** nos Webhooks da Meta? Veja **Logs** no painel |
+| Ao conectar o Instagram: erro `expires_at` e o painel não muda para "Conectado" | Faltou rodar a migration 9 (`20261205000009_unified_login.sql`). Rode e clique em **Reconectar** |
+| Funcionava e parou de chegar comentário de repente | Veja se a Meta pediu **verificação de identidade** (alerta no topo de developers.facebook.com). Enquanto estiver pendente, ela não manda os comentários |
+| Logs: "evento para um perfil que não está conectado (ID 0)" | Foi o botão **Testar** da página de Webhooks da Meta (evento de exemplo, de mentira). É normal |
+| Só o comentário de uma pessoa não chega | A conta dela pode ser **privada**, ou o Instagram ocultou o comentário. Peça para deixar público e comentar de novo |
+| Troquei o @ do perfil | Clique em **Reconectar** em Configurações e troque `NEXT_PUBLIC_INSTAGRAM_HANDLE` na Vercel (+ Redeploy) |
+| Botão de partida diz "já existe uma partida na fila" | Já tem uma rodando: espere terminar (o Dashboard mostra o andamento) |
+| Deploy da Vercel falha com "TypeScript ... required package(s)" | Já corrigido no código: confira se o GitHub está atualizado e faça Redeploy |
 | Dashboard mostra "Worker offline" | O PC está ligado e você entrou no Windows? Veja o arquivo `logs\worker.log` na pasta do projeto |
 | Vídeo não foi gerado | Veja **Logs**. Na partida, use **Gerar vídeo de novo** |
 

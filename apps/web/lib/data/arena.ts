@@ -105,7 +105,8 @@ export async function getArenaOverview(db: Db, arena: Arena): Promise<ArenaOverv
     ? nextMatchAt(new Date(), arena.settings.match_time, { timeZone: tz, datesAlreadyPlayed: played })
     : null;
 
-  const completedIds = matches.filter((m) => m.status === "completed").map((m) => m.id);
+  // "Últimos vencedores": só partidas de verdade (teste não conta)
+  const completedIds = matches.filter((m) => m.status === "completed" && m.kind !== "test").map((m) => m.id);
   let latestWinners: ArenaOverview["latestWinners"] = [];
   if (completedIds.length) {
     const lastId = completedIds[0]!;

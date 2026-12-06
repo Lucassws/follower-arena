@@ -11,7 +11,7 @@ export type FollowerSource = "comment" | "direct_message" | "export_import" | "s
 export type FollowerEventType = "joined" | "confirmed" | "left" | "rejoined" | "excluded" | "profile_updated";
 export type EntryRequestStatus =
   | "received" | "dm_sent" | "confirmed" | "not_following" | "expired" | "failed" | "ignored";
-export type MatchKind = "daily" | "manual";
+export type MatchKind = "daily" | "manual" | "test";
 export type MatchStatus = "scheduled" | "running" | "simulated" | "rendering" | "completed" | "failed";
 export type RunStatus = "running" | "succeeded" | "partial" | "failed";
 export type RenderStatus = "queued" | "rendering" | "uploading" | "completed" | "failed";
@@ -428,6 +428,7 @@ export type Database = {
         Returns: undefined;
       };
       request_match_now: { Args: { p_social_account_id: string }; Returns: string };
+      request_match: { Args: { p_social_account_id: string; p_mode: "test" | "daily"; p_replace?: boolean }; Returns: string };
       request_video_retry: { Args: { p_match_id: string }; Returns: string };
       ig_claim_events: { Args: { p_ids?: string[]; p_limit?: number }; Returns: InstagramEventRow[] };
       ig_finish_event: {

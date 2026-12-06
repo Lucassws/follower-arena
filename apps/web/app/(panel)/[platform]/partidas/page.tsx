@@ -60,7 +60,9 @@ export default async function MatchesPage({ params }: { params: Promise<{ platfo
                   {formatDate(m.match_date)}
                 </Link>
               </td>
-              <td className="px-4 py-2.5 text-ink-2">{m.kind === "daily" ? "Diária" : "Manual"}</td>
+              <td className="px-4 py-2.5 text-ink-2">
+                {m.kind === "test" ? <Badge tone="warn">Teste</Badge> : m.kind === "daily" ? "Do dia" : "Extra"}
+              </td>
               <td className="px-4 py-2.5">
                 <Badge tone={MATCH_STATUS[m.status].tone}>{MATCH_STATUS[m.status].label}</Badge>
               </td>

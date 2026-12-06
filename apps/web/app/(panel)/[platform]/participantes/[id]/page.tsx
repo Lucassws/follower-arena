@@ -22,7 +22,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pl
   if (error) throw new Error(error.message);
   if (!f) notFound();
 
-  const [events, participations, wins] = await Promise.all([
+  const [events, participations, wins, tests] = await Promise.all([
     supabase.from("follower_events").select("*").eq("follower_id", id).order("occurred_at", { ascending: false }).limit(50),
     supabase
       .from("match_participants")
@@ -30,10 +30,14 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pl
       .eq("follower_id", id)
       .limit(100),
     supabase.from("match_results").select("match_id, position").eq("follower_id", id),
+    // Partida de teste não conta no histórico nem nos pódios
+    supabase.from("matches").select("id").eq("social_account_id", arena.account.id).eq("kind", "test"),
   ]);
-  for (const r of [events, participations, wins]) if (r.error) throw new Error(r.error.message);
+  for (const r of [events, participations, wins, tests]) if (r.error) throw new Error(r.error.message);
+  const testIds = new Set(tests.data!.map((m) => m.id));
+  const podiums = wins.data!.filter((w) => !testIds.has(w.match_id));
 
-  const matchIds = participations.data!.map((m) => m.match_id);
+  const matchIds = participations.data!.map((m) => m.match_id).filter((m) => !testIds.has(m));
   const matches = matchIds.length
     ? (await supabase.from("matches").select("id, match_date, participant_count").in("id", matchIds).order("match_date", { ascending: false })).data ?? []
     : [];
@@ -68,7 +72,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ pl
               ["Seguimento verificado", formatDateTime(f.follow_checked_at, tz)],
               ["ID na rede", f.platform_user_id],
               ["Partidas", String(matches.length)],
-              ["Pódios", String(wins.data!.length)],
+              ["Pódios", String(podiums.length)],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-ink-3">{k}</dt>

@@ -126,6 +126,41 @@ describe("botões do painel", () => {
     );
   });
 
+  it("botões de teste e do dia: uma por vez; refazer a do dia só com confirmação", async () => {
+    const ask = (mode: string, replace = false) =>
+      asUser(db, adminId, async (tx) => {
+        const { rows } = await tx.query<{ id: string }>("select request_match($1, $2, $3) id", [accountId, mode, replace]);
+        return rows[0]!.id;
+      });
+    const payload = (id: string) => one<{ payload: Record<string, unknown> }>("select payload from jobs where id = $1", [id]).then((r) => r.payload);
+    const done = (id: string) => db.query("update jobs set status = 'succeeded' where id = $1", [id]);
+
+    const t = await ask("test");
+    expect(await payload(t)).toMatchObject({ mode: "test", replace: false });
+    await expect(ask("daily")).rejects.toThrow(/já existe uma partida na fila/);
+    await done(t);
+
+    const { today } = await one<{ today: string }>(
+      "select to_char((now() at time zone timezone)::date, 'YYYY-MM-DD') today from application_settings where social_account_id = $1",
+      [accountId],
+    );
+    const d = await ask("daily");
+    expect(await payload(d)).toEqual({ mode: "daily", date: today, replace: false });
+    await done(d);
+
+    // A de hoje já existe: sem confirmação é recusado; com confirmação vai para a fila
+    await db.query("insert into matches (social_account_id, match_date, seed, kind) values ($1, $2, 1, 'daily')", [accountId, today]);
+    await expect(ask("daily")).rejects.toThrow(/já foi rodada/);
+    expect(await payload(await ask("daily", true))).toMatchObject({ mode: "daily", replace: true });
+
+    await expect(ask("outro")).rejects.toThrow();
+    await expect(asUser(db, userId, (tx) => tx.query("select request_match($1, 'test')", [accountId]))).rejects.toThrow(
+      /apenas administradores/,
+    );
+    // A partida de teste existe como tipo próprio
+    await db.query("insert into matches (social_account_id, match_date, seed, kind) values ($1, $2, 2, 'test')", [accountId, today]);
+  });
+
   it("refazer vídeo: só para partida calculada e sem vídeo pronto; libera novas tentativas", async () => {
     const { id: matchId } = await one<{ id: string }>(
       "insert into matches (social_account_id, match_date, seed) values ($1, '2026-12-05', 1) returning id",

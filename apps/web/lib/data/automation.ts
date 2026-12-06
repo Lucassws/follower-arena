@@ -8,7 +8,7 @@ export const ONLINE_MS = 90_000;
 export interface AutomationStatus {
   online: WorkerStatusRow[];
   lastSeen: WorkerStatusRow | null;
-  jobs: Pick<JobRow, "id" | "kind" | "status" | "attempts" | "max_attempts" | "last_error" | "run_at" | "created_at" | "finished_at" | "match_id">[];
+  jobs: Pick<JobRow, "id" | "kind" | "payload" | "status" | "attempts" | "max_attempts" | "last_error" | "run_at" | "created_at" | "finished_at" | "match_id">[];
   hasPendingManual: boolean;
 }
 
@@ -17,7 +17,7 @@ export async function getAutomationStatus(db: Db, accountId: string): Promise<Au
     db.from("worker_status").select("*").order("last_seen_at", { ascending: false }).limit(10),
     db
       .from("jobs")
-      .select("id, kind, status, attempts, max_attempts, last_error, run_at, created_at, finished_at, match_id")
+      .select("id, kind, payload, status, attempts, max_attempts, last_error, run_at, created_at, finished_at, match_id")
       .eq("social_account_id", accountId)
       .order("created_at", { ascending: false })
       .limit(6),

@@ -96,7 +96,8 @@ export default async function MatchPage({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">Partida de {formatDate(m.match_date)}</h2>
               <Badge tone={status.tone}>{status.label}</Badge>
-              {m.kind === "manual" && <Badge>Manual</Badge>}
+              {m.kind === "manual" && <Badge>Extra</Badge>}
+              {m.kind === "test" && <Badge tone="warn">Teste: o próximo teste substitui esta partida e o vídeo</Badge>}
             </div>
             {m.error && <p className="mt-3 rounded-lg bg-rose-500/10 p-2 text-sm text-rose-200">{m.error}</p>}
 

@@ -18,7 +18,16 @@ import { requireAdmin } from "@/lib/auth";
 import { getArena, getArenaOverview, getDailyActivity } from "@/lib/data/arena";
 import { getAutomationStatus } from "@/lib/data/automation";
 import { formatDate, formatRelative, formatTime, JOB_KIND, JOB_STATUS, nf, RUN_STATUS } from "@/lib/format";
-import { runMatchNow } from "./automation-actions";
+import { localDate } from "@follower-arena/shared";
+import { requestMatch } from "./automation-actions";
+
+/** "Partida manual" vira "Partida de teste" / "Partida do dia" conforme o botão usado. */
+function jobLabel(j: { kind: keyof typeof JOB_KIND; payload: unknown }): string {
+  const mode = j.payload && typeof j.payload === "object" ? (j.payload as { mode?: unknown }).mode : undefined;
+  if (j.kind === "manual_match" && mode === "test") return "Partida de teste";
+  if (j.kind === "manual_match" && mode === "daily") return "Partida do dia";
+  return JOB_KIND[j.kind];
+}
 
 export default async function DashboardPage() {
   const { supabase } = await requireAdmin();
@@ -32,11 +41,31 @@ export default async function DashboardPage() {
     );
   }
 
-  const [overview, activity, automation] = await Promise.all([
+  const today = localDate(new Date(), arena.settings.timezone);
+  const [overview, activity, automation, todayRes, testRes] = await Promise.all([
     getArenaOverview(supabase, arena),
     getDailyActivity(supabase, arena, 30),
     getAutomationStatus(supabase, arena.account.id),
+    supabase
+      .from("matches")
+      .select("id, status")
+      .eq("social_account_id", arena.account.id)
+      .eq("kind", "daily")
+      .eq("match_date", today)
+      .maybeSingle(),
+    supabase
+      .from("matches")
+      .select("id, status")
+      .eq("social_account_id", arena.account.id)
+      .eq("kind", "test")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  if (todayRes.error) throw new Error(todayRes.error.message);
+  if (testRes.error) throw new Error(testRes.error.message);
+  const todayMatch = todayRes.data;
+  const testMatch = testRes.data;
   const { counts } = overview;
   const tz = arena.settings.timezone;
   const worker = automation.online[0];
@@ -91,14 +120,50 @@ export default async function DashboardPage() {
               </p>
             </div>
           </div>
-          <QueueButton
-            action={runMatchNow.bind(null, arena.account.id)}
-            label={automation.hasPendingManual ? "Partida na fila…" : "Rodar partida agora"}
-            pendingLabel="Enviando…"
-            confirmText="Rodar uma partida extra agora, com os participantes ativos? Ela não substitui a partida diária."
-            variant="primary"
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <QueueButton
+              action={requestMatch.bind(null, arena.account.id, "test", false)}
+              label="Rodar partida de teste"
+              pendingLabel="Enviando…"
+              confirmText={
+                testMatch
+                  ? "Rodar uma nova partida de teste? O teste anterior (resultado e vídeo) será apagado e substituído."
+                  : undefined
+              }
+            />
+            <QueueButton
+              action={requestMatch.bind(null, arena.account.id, "daily", !!todayMatch)}
+              label={todayMatch ? "Rodar partida do dia de novo" : "Rodar partida do dia"}
+              pendingLabel="Enviando…"
+              confirmText={
+                todayMatch
+                  ? "Você já rodou a partida do dia hoje. Se rodar novamente, vai sobrescrever os dados dos atuais ganhadores e o vídeo anterior. Deseja prosseguir?"
+                  : undefined
+              }
+              variant="primary"
+            />
+          </div>
         </div>
+        <p className="mt-3 text-xs text-ink-3">
+          <strong>Teste</strong>: gera um vídeo só para conferir; cada teste novo substitui o anterior e não conta como
+          partida do dia.{testMatch && (
+            <>
+              {" "}
+              <Link href={`/instagram/partidas/${testMatch.id}`} className="text-violet-300 hover:underline">
+                Ver último teste →
+              </Link>
+            </>
+          )}{" "}
+          <strong>Partida do dia</strong>: é a oficial de hoje (o horário automático não roda outra).
+          {todayMatch && (
+            <>
+              {" "}
+              <Link href={`/instagram/partidas/${todayMatch.id}`} className="text-violet-300 hover:underline">
+                Ver partida de hoje →
+              </Link>
+            </>
+          )}
+        </p>
         {automation.jobs.length > 0 && (
           <ul className="mt-4 divide-y divide-line border-t border-line text-sm">
             {automation.jobs.map((j) => (
@@ -106,10 +171,10 @@ export default async function DashboardPage() {
                 <Badge tone={JOB_STATUS[j.status].tone}>{JOB_STATUS[j.status].label}</Badge>
                 {j.match_id ? (
                   <Link href={`/instagram/partidas/${j.match_id}`} className="hover:underline">
-                    {JOB_KIND[j.kind]}
+                    {jobLabel(j)}
                   </Link>
                 ) : (
-                  <span>{JOB_KIND[j.kind]}</span>
+                  <span>{jobLabel(j)}</span>
                 )}
                 {j.match_id && j.status === "succeeded" && (
                   <Link href={`/instagram/partidas/${j.match_id}`} className="text-xs text-violet-300 hover:underline">
@@ -161,7 +226,7 @@ export default async function DashboardPage() {
             </ol>
           ) : (
             <EmptyState icon={Crown} title="Nenhuma partida ainda">
-              Use “Rodar partida agora” ou ligue a automação.
+              Use “Rodar partida do dia” ou ligue a automação.
             </EmptyState>
           )}
         </Card>

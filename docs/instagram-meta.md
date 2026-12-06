@@ -28,7 +28,7 @@ Tudo usa a **API oficial do Instagram com login unificado** da Meta. O sistema n
 3. **Painel publicado com https** (Etapa 6 do `COMECE-AQUI.md`). Anote o endereço: ele é o `PANEL_URL`
    (ex.: `https://follower-arena-xyz.vercel.app`).
 4. **Banco atualizado.** Rode no SQL Editor do Supabase todas as migrations, até a
-   `20261205000009_unified_login.sql`.
+   `20261205000009_unified_login.sql`. **Sem a 9, a conexão falha** com o erro `expires_at`.
 5. **Portfólio empresarial.** O login unificado só aparece em apps ligados a um portfólio empresarial da Meta.
    Ele é criado junto com o app. Contas do Facebook muito novas precisam esperar algumas horas para conseguir
    criar um.
@@ -67,7 +67,10 @@ Tudo usa a **API oficial do Instagram com login unificado** da Meta. O sistema n
    - **URL de callback:** `https://SEU-PAINEL/api/instagram/webhook`
    - **Token de verificação:** o mesmo valor de `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`.
    - Clique em **Verificar e salvar**. Se der erro, confira se o Redeploy já terminou com as variáveis novas.
-2. Na lista de campos, assine **`comments`** e **`messages`**.
+2. Na lista de campos, assine **`comments`** e **`messages`**. Confira: os dois têm que aparecer como
+   **"Assinado"**. Se aparecer **"Cancelou a assinatura"**, os comentários não chegam (aconteceu com a gente).
+3. O botão **Testar** ao lado de cada campo manda um evento de exemplo, de mentira (perfil "ID 0"). Ele aparece
+   em **Logs** como "perfil que não está conectado (ID 0)". É normal; não gera direct.
 
 O painel mostra esses endereços prontos para copiar em **Configurações → Conexão com o Instagram → "Dados para o
 painel da Meta"**. Quando você conectar a conta (Parte 4), o sistema liga os webhooks do seu perfil sozinho.
@@ -198,3 +201,50 @@ Os analistas leem em inglês. Sugestões:
 | Respondeu o direct e nada aconteceu | Campo `messages` não assinado, ou a pessoa respondeu depois de 30 dias (comente de novo) |
 | "Acesso expirado" em Configurações | App removido do portfólio, perfil movido para outro portfólio, ou configuração com validade. Clique em Reconectar |
 | Pessoa sem foto na arena | A foto falhou ao baixar. A reverificação semanal tenta de novo; até lá aparece a bolinha com a inicial |
+| Parou de chegar tudo de repente | A Meta pediu uma verificação (identidade, empresa) e pausou os avisos. Veja o próximo item |
+
+## Problemas que já enfrentamos
+
+O que aconteceu de verdade na instalação deste projeto (dezembro de 2026), na ordem em que apareceu:
+
+1. **"Registrar um novo URL de redirecionamento": o que colocar?** É o endereço para onde a Meta devolve você
+   depois do login. É sempre o endereço do **seu painel na Vercel** seguido de `/api/instagram/callback`, por
+   exemplo `https://follower-arena-web-beryl.vercel.app/api/instagram/callback`. Não é o endereço do Instagram nem
+   do site da Meta.
+2. **`INSTAGRAM_WEBHOOK_VERIFY_TOKEN`: o que é?** Uma senha que **você inventa** (ex.: `arena-7f3k9q2m`). Ela vai
+   em três lugares, idêntica: no `.env` do PC, na Vercel (Environment Variables) e no campo **Token de
+   verificação** da página de Webhooks da Meta. A Meta só usa para conferir, uma vez, que o endereço é seu.
+3. **Portfólio empresarial: lista de contas do Instagram vazia, e a Meta oferece criar "conta de anúncios".** A
+   conta de anúncios **não é necessária**. Pule essa parte. Na configuração do login, em **Ativos**, deixe só a
+   conta do Instagram. Se a lista estiver vazia, primeiro ligue o perfil ao portfólio: business.facebook.com →
+   Configurações → Contas → Contas do Instagram → Adicionar.
+4. **Conectou, mas o painel continuou "não conectado" e apareceu `null value in column "expires_at"`.** Faltava
+   rodar a migration `20261205000009_unified_login.sql` (o acesso que "não vence" não tem data de validade).
+   Rodou a migration → clicou em **Reconectar** → ficou "Conectado · Não vence".
+5. **Comentei ARENA e não chegou direct.** Na página de Webhooks da Meta, os campos `comments` e `messages`
+   apareciam como **"Cancelou a assinatura"**. Clique no botão de assinar de cada um até aparecer **"Assinado"**.
+   Depois disso, funcionou na hora.
+6. **Troquei o @ do perfil.** O sistema guarda o **ID** do Instagram, que não muda; só o nome muda. Depois de
+   trocar: em Configurações, clique em **Reconectar** (atualiza o @ no painel) e troque
+   `NEXT_PUBLIC_INSTAGRAM_HANDLE` na Vercel (+ Redeploy) para a página de privacidade mostrar o @ novo. Atualize
+   também as imagens e textos que citam o @ antigo.
+7. **Funcionou de manhã e parou de chegar comentário à tarde.** O worker estava online e o endereço do webhook
+   respondia normalmente, mas nenhum evento chegava ao banco. Causa: a Meta pediu uma **verificação de identidade**
+   da conta de desenvolvedor e, enquanto ela estava pendente, parou de mandar os avisos. Aparece como um alerta no
+   topo de developers.facebook.com (ou por e-mail/notificação do Facebook). Depois de concluir a verificação,
+   voltou a funcionar sem mexer em nada.
+8. **Log "Chegou evento do Instagram para um perfil que não está conectado (ID 0)".** Isso aparece quando você
+   clica no botão **Testar** ao lado de um campo, na página de Webhooks da Meta. Ela manda um comentário de exemplo
+   de um perfil que não existe (ID 0). É **normal** e mostra que a ligação Meta → painel está funcionando. Para um
+   teste de verdade, comente ARENA num post com uma conta real.
+9. **O comentário de um amigo específico não chegou.** Se só uma conta falha, pergunte se ela é **privada** (a
+   Meta costuma não avisar comentários de contas privadas) ou se o comentário foi ocultado pelo filtro do
+   Instagram. Peça para deixar o perfil público por um momento e comentar de novo.
+
+**Como saber onde está o problema** (do mais rápido para o mais lento):
+
+1. Painel → **Logs**: tem "Direct de inscrição enviado para @…"? Então o sistema funcionou.
+2. Painel → **Inscrições**: o comentário apareceu? Se apareceu e está "Falhou", o erro está na linha.
+3. Se o comentário **nem aparece**: a Meta não avisou. Vercel → projeto → **Logs** → filtre por `webhook`. Sem
+   nenhuma linha no horário do comentário = a Meta não enviou (veja os itens 5, 7 e 9). Linha com "assinatura
+   inválida" = `INSTAGRAM_APP_SECRET` diferente entre a Vercel e o app da Meta.
