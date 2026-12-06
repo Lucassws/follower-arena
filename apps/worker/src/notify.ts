@@ -19,6 +19,53 @@ export function panelLink(path: string): string {
   return base ? `\n${base}${path}` : "";
 }
 
+/** Robôs do Telegram enviam arquivos de até 50 MB (com folga). */
+export const TELEGRAM_VIDEO_LIMIT = 49 * 1024 * 1024;
+
+export const telegramVideoOn = () =>
+  Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) && process.env.TELEGRAM_SEND_VIDEO !== "0";
+
+/**
+ * Manda o próprio vídeo no Telegram (com a legenda). Devolve false se não deu certo,
+ * para quem chamou mandar só o texto com o link.
+ */
+export async function sendTelegramVideo(caption: string, video: Blob, filename: string): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat || video.size > TELEGRAM_VIDEO_LIMIT) return false;
+  const form = new FormData();
+  form.append("chat_id", chat);
+  form.append("caption", caption.slice(0, 1024));
+  form.append("supports_streaming", "true");
+  form.append("width", "1080");
+  form.append("height", "1920");
+  form.append("video", video.type === "video/mp4" ? video : new Blob([video], { type: "video/mp4" }), filename);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(5 * 60_000),
+    });
+    if (res.ok) return true;
+    console.warn(`[aviso] Telegram recusou o vídeo (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  } catch (err) {
+    console.warn(`[aviso] não foi possível enviar o vídeo ao Telegram: ${String(err)}`);
+  }
+  return false;
+}
+
+/** Só o webhook do Discord/Slack (quando o Telegram já recebeu o vídeo). */
+export async function notifyWebhookOnly(text: string): Promise<void> {
+  const hook = process.env.ALERT_WEBHOOK_URL;
+  if (!hook) return;
+  await fetch(hook, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content: text, text }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch((err) => console.warn(`[aviso] não foi possível enviar: ${String(err)}`));
+}
+
 export async function notify(text: string): Promise<void> {
   const jobs: Promise<unknown>[] = [];
   const token = process.env.TELEGRAM_BOT_TOKEN;

@@ -431,7 +431,11 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\remover-worker.ps1
 
 ## Etapa 10: avisos no celular pelo Telegram (opcional, 10 min)
 
-Você recebe "🎬 vídeo pronto" com o pódio e "⚠️ falhou" se algo der errado.
+Quando a partida termina, o robô te manda **o próprio vídeo** (com o pódio escrito embaixo), pronto para
+baixar e postar no Instagram. Se algo der errado, chega "⚠️ falhou".
+
+> Vídeos acima de 50 MB o Telegram não deixa robô enviar: nesse caso chega um link para baixar (vale 7 dias).
+> O vídeo de teste também chega, marcado como "🧪 TESTE".
 
 1. No Telegram, procure **@BotFather** → envie `/newbot` → escolha um nome e um usuário terminado em `bot`.
 2. Ele responde com um **token** (algo como `123456:ABC...`). Guarde.
@@ -445,7 +449,12 @@ Você recebe "🎬 vídeo pronto" com o pódio e "⚠️ falhou" se algo der err
    TELEGRAM_CHAT_ID=987654321
    ```
 
-6. Reinicie o PC (ou rode a instalação da Etapa 9 de novo) para o worker ler o arquivo novo.
+6. Feche a janela do worker e abra de novo (`npm run worker`), ou reinicie o PC, para ele ler o arquivo novo.
+   Na primeira linha ele mostra `Avisos no celular: telegram`. Se mostrar "desligados", o `.env` não foi salvo
+   ou ainda tem `#` na frente das linhas.
+7. Teste: no painel, clique em **Rodar partida de teste**. Quando terminar, o vídeo chega no Telegram.
+
+> ⚠️ O token do robô é uma senha: não mande print dele para ninguém. Se vazar, no @BotFather use `/revoke`.
 
 ---
 

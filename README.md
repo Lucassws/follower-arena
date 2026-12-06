@@ -278,6 +278,11 @@ Configure no `.env` (um ou os dois canais) e reinicie o worker:
 Você recebe "🎬 vídeo pronto" com o pódio e "⚠️ falhou" quando uma tarefa desiste. Para receber só as falhas, use
 `ALERT_ON_SUCCESS=0`. Com `PANEL_URL`, os avisos trazem o link da partida.
 
+**O vídeo vai junto no Telegram:** quando a partida (do dia ou de teste) termina, o robô manda o próprio MP4 com o
+pódio na legenda, pronto para baixar e postar. Robôs do Telegram só enviam arquivos de até 50 MB; se o vídeo for
+maior (ou o envio falhar), chega um link para baixar que vale 7 dias. Para receber só o texto, use
+`TELEGRAM_SEND_VIDEO=0`. O Discord/Slack recebe só o texto.
+
 ## Instagram
 
 Como funciona por dentro:

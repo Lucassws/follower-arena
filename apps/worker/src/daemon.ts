@@ -10,11 +10,20 @@
  * Pode haver mais de um worker: cada tarefa vai para um só.
  */
 import { hostname } from "node:os";
-import type { JobRow, Json } from "@follower-arena/database";
+import { type JobRow, type Json, VIDEOS_BUCKET } from "@follower-arena/database";
 import { createServiceClient } from "@follower-arena/database/server";
 import { checkConnections, processEvents, recheckFollowers } from "@follower-arena/instagram";
 import { loadRootEnv } from "./config";
-import { notify, notifyChannels, notifyOnSuccess, panelLink } from "./notify";
+import {
+  TELEGRAM_VIDEO_LIMIT,
+  notify,
+  notifyChannels,
+  notifyOnSuccess,
+  notifyWebhookOnly,
+  panelLink,
+  sendTelegramVideo,
+  telegramVideoOn,
+} from "./notify";
 import { discardMatches, renderMatch, runMatch } from "./pipeline";
 import { dailyJobKey, dueDailyMatch } from "./scheduler";
 
@@ -187,16 +196,57 @@ async function processJob(job: JobRow) {
 }
 
 async function notifySuccess(matchId: string) {
-  const { data: m } = await db.from("matches").select("match_date, participant_count, status, social_account_id").eq("id", matchId).single();
+  const { data: m } = await db
+    .from("matches")
+    .select("match_date, participant_count, status, social_account_id, kind")
+    .eq("id", matchId)
+    .single();
   if (!m || m.status !== "completed") return;
   const { data: podium } = await db.from("match_results").select("position, username").eq("match_id", matchId).order("position");
   const { data: account } = await db.from("social_accounts").select("platform").eq("id", m.social_account_id).single();
   const medals = ["🥇", "🥈", "🥉"];
   const lines = (podium ?? []).map((p) => `${medals[p.position - 1]} @${p.username}`).join("\n");
-  await notify(
-    `🎬 Vídeo da partida de ${m.match_date.split("-").reverse().join("/")} pronto! (${m.participant_count} participantes)\n${lines}` +
-      panelLink(`/${account?.platform ?? "instagram"}/partidas/${matchId}`),
-  );
+  const date = m.match_date.split("-").reverse().join("/");
+  const title = m.kind === "test" ? "🧪 Vídeo de TESTE pronto" : `🎬 Vídeo da partida de ${date} pronto!`;
+  const text =
+    `${title} (${m.participant_count.toLocaleString("pt-BR")} participantes)\n${lines}` +
+    panelLink(`/${account?.platform ?? "instagram"}/partidas/${matchId}`);
+
+  // Telegram: manda o próprio vídeo, pronto para baixar e postar
+  if (telegramVideoOn()) {
+    const { data: job } = await db
+      .from("render_jobs")
+      .select("video_path, video_bytes")
+      .eq("match_id", matchId)
+      .eq("status", "completed")
+      .order("finished_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (job?.video_path) {
+      let sent = false;
+      if (!job.video_bytes || job.video_bytes <= TELEGRAM_VIDEO_LIMIT) {
+        const { data: file, error } = await db.storage.from(VIDEOS_BUCKET).download(job.video_path);
+        if (error) console.warn(`[aviso] não foi possível baixar o vídeo para o Telegram: ${error.message}`);
+        else {
+          const name = m.kind === "test" ? "arena-teste.mp4" : `arena-${m.match_date}.mp4`;
+          sent = await sendTelegramVideo(text, file, name);
+        }
+      }
+      if (sent) {
+        await notifyWebhookOnly(text);
+        return;
+      }
+      // Grande demais (ou falhou): manda um link para baixar, válido por 7 dias
+      const { data: link } = await db.storage
+        .from(VIDEOS_BUCKET)
+        .createSignedUrl(job.video_path, 7 * 24 * 3600, { download: `arena-${m.match_date}.mp4` });
+      if (link?.signedUrl) {
+        await notify(`${text}\n\n⬇️ Baixar o vídeo (link vale 7 dias):\n${link.signedUrl}`);
+        return;
+      }
+    }
+  }
+  await notify(text);
 }
 
 /**
