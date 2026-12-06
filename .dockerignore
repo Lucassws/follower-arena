@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/dist
+.env
+.env.*
+!.env.example
+exemplos
+logs
+*.mp4
+*.log
+.claude

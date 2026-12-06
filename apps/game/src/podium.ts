@@ -1,0 +1,187 @@
+import { WORLD, type EngineParticipant } from "@follower-arena/game-engine";
+import Phaser from "phaser";
+import type { Sfx } from "./sounds";
+import { COLORS, FONT, MEDALS } from "./theme";
+
+export interface PodiumEntry {
+  participant: EngineParticipant;
+  texture: string;
+}
+
+function crown(scene: Phaser.Scene, x: number, y: number, w: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics({ x, y });
+  const h = w * 0.62;
+  const pts = [
+    { x: -w / 2, y: h / 2 },
+    { x: -w / 2, y: -h * 0.15 },
+    { x: -w * 0.25, y: h * 0.12 },
+    { x: 0, y: -h / 2 },
+    { x: w * 0.25, y: h * 0.12 },
+    { x: w / 2, y: -h * 0.15 },
+    { x: w / 2, y: h / 2 },
+  ];
+  g.fillStyle(0xb45309, 1);
+  g.fillPoints(pts.map((p) => ({ x: p.x + 4, y: p.y + 6 })), true);
+  g.fillStyle(COLORS.gold, 1);
+  g.fillPoints(pts, true);
+  g.fillStyle(0xfde68a, 1);
+  g.fillRect(-w / 2, h / 2 - h * 0.16, w, h * 0.16);
+  g.fillStyle(0xef4444, 1).fillCircle(0, h * 0.18, w * 0.07);
+  g.fillStyle(0x3b82f6, 1).fillCircle(-w * 0.3, h * 0.28, w * 0.05).fillCircle(w * 0.3, h * 0.28, w * 0.05);
+  for (const p of [pts[1]!, pts[3]!, pts[5]!]) g.fillStyle(0xfef3c7, 1).fillCircle(p.x, p.y, w * 0.045);
+  return g;
+}
+
+function medal(scene: Phaser.Scene, x: number, y: number, place: number, size: number) {
+  const m = MEDALS[place]!;
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics();
+  g.fillStyle(0x1d4ed8, 1).fillTriangle(-size * 0.45, -size * 1.1, -size * 0.05, -size * 1.1, -size * 0.25, -size * 0.2);
+  g.fillStyle(0x7c3aed, 1).fillTriangle(size * 0.05, -size * 1.1, size * 0.45, -size * 1.1, size * 0.25, -size * 0.2);
+  g.fillStyle(0x000000, 0.35).fillCircle(3, 5, size * 0.55);
+  g.fillStyle(m.color, 1).fillCircle(0, 0, size * 0.55);
+  g.lineStyle(size * 0.07, 0xffffff, 0.6).strokeCircle(0, 0, size * 0.42);
+  const t = scene.add
+    .text(0, 2, String(place + 1), { fontFamily: FONT, fontSize: `${Math.round(size * 0.55)}px`, fontStyle: "900", color: "#1f1300" })
+    .setOrigin(0.5);
+  c.add([g, t]);
+  return c;
+}
+
+function avatarBlock(
+  scene: Phaser.Scene,
+  entry: PodiumEntry,
+  place: number,
+  x: number,
+  y: number,
+  size: number,
+): Phaser.GameObjects.Container {
+  const m = MEDALS[place]!;
+  const c = scene.add.container(x, y);
+  const glow = scene.add.circle(0, 0, size * 0.62, m.color, 0.18).setBlendMode(Phaser.BlendModes.ADD);
+  const ring = scene.add.circle(0, 0, size / 2 + size * 0.05, m.color, 1);
+  const img = scene.add.image(0, 0, entry.texture).setDisplaySize(size, size);
+  const name = scene.add
+    .text(0, size / 2 + size * 0.2, `@${entry.participant.username}`, {
+      fontFamily: FONT,
+      fontSize: `${Math.round(Math.max(34, size * 0.15))}px`,
+      fontStyle: "800",
+      color: m.css,
+      stroke: "#000000",
+      strokeThickness: 8,
+    })
+    .setOrigin(0.5);
+  const label = scene.add
+    .text(0, size / 2 + size * 0.2 + name.height * 0.85, m.label, {
+      fontFamily: FONT,
+      fontSize: `${Math.round(Math.max(24, size * 0.085))}px`,
+      fontStyle: "700",
+      color: "#ffffff",
+    })
+    .setOrigin(0.5)
+    .setAlpha(0.8);
+  c.add([glow, ring, img, name, label]);
+  c.add(medal(scene, size * 0.36, size * 0.34, place, size * 0.26));
+  scene.tweens.add({ targets: glow, scale: 1.12, alpha: 0.3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+  return c;
+}
+
+/** Tela final: revela 3º → 2º → 1º, com coroa, medalhas, confete e chamada para participar. */
+export function showPodium(
+  scene: Phaser.Scene,
+  entries: PodiumEntry[],
+  texts: { champion: string; outro: string; handle: string },
+  sfx: Sfx,
+  onDone?: () => void,
+) {
+  const W = WORLD.width;
+  const layer = scene.add.container(0, 0).setDepth(100);
+  const dim = scene.add.rectangle(W / 2, WORLD.height / 2, W, WORLD.height, 0x05050d, 0).setOrigin(0.5);
+  layer.add(dim);
+  scene.tweens.add({ targets: dim, fillAlpha: 0.88, duration: 600 });
+
+  const spots = [
+    { x: W / 2, y: 830, size: 400 },
+    { x: 280, y: 1290, size: 250 },
+    { x: 800, y: 1290, size: 250 },
+  ];
+  const order = [2, 1, 0].filter((place) => entries[place]);
+  let delay = 700;
+
+  for (const place of order) {
+    const entry = entries[place]!;
+    const s = spots[place]!;
+    scene.time.delayedCall(delay, () => {
+      const block = avatarBlock(scene, entry, place, s.x, s.y, s.size).setScale(0.2).setAlpha(0);
+      layer.add(block);
+      scene.tweens.add({ targets: block, scale: 1, alpha: 1, duration: 650, ease: "Back.easeOut" });
+      sfx.play(place === 0 ? "fanfare" : "reveal");
+      if (place === 0) {
+        scene.cameras.main.flash(300, 250, 204, 21);
+        const cr = crown(scene, s.x, s.y - s.size / 2 - 70, 190).setScale(0).setAngle(-12);
+        layer.add(cr);
+        scene.tweens.add({ targets: cr, scale: 1, angle: 0, duration: 700, delay: 250, ease: "Back.easeOut" });
+        scene.tweens.add({ targets: cr, y: cr.y - 14, duration: 1100, delay: 950, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        confetti(scene, layer);
+      }
+    });
+    delay += place === 0 ? 0 : 1100;
+  }
+
+  const title = scene.add
+    .text(W / 2, 330, texts.champion, {
+      fontFamily: FONT,
+      fontSize: "82px",
+      fontStyle: "900",
+      color: "#ffffff",
+      align: "center",
+      stroke: "#4c1d95",
+      strokeThickness: 14,
+      wordWrap: { width: W - 120 },
+    })
+    .setOrigin(0.5)
+    .setAlpha(0);
+  layer.add(title);
+  scene.tweens.add({ targets: title, alpha: 1, y: 300, duration: 600, delay: delay + 200 });
+
+  const outro = scene.add
+    .text(W / 2, 1640, texts.outro, {
+      fontFamily: FONT,
+      fontSize: "46px",
+      fontStyle: "800",
+      color: "#ffffff",
+      align: "center",
+      wordWrap: { width: W - 140 },
+      lineSpacing: 8,
+    })
+    .setOrigin(0.5, 0)
+    .setAlpha(0);
+  const handle = scene.add
+    .text(W / 2, 1830, `@${texts.handle}`, {
+      fontFamily: FONT,
+      fontSize: "40px",
+      fontStyle: "700",
+      color: "#c4b5fd",
+    })
+    .setOrigin(0.5)
+    .setAlpha(0);
+  layer.add([outro, handle]);
+  scene.tweens.add({ targets: [outro, handle], alpha: 1, duration: 700, delay: delay + 1600 });
+  scene.time.delayedCall(delay + 5500, () => onDone?.());
+}
+
+function confetti(scene: Phaser.Scene, layer: Phaser.GameObjects.Container) {
+  const emitter = scene.add.particles(0, -40, "confetti", {
+    x: { min: 0, max: WORLD.width },
+    speedY: { min: 250, max: 520 },
+    speedX: { min: -120, max: 120 },
+    rotate: { start: 0, end: 720 },
+    scale: { min: 0.6, max: 1.2 },
+    lifespan: 4500,
+    quantity: 4,
+    frequency: 30,
+    tint: [0xfacc15, 0x8b5cf6, 0x3b82f6, 0xf472b6, 0x34d399, 0xffffff],
+  });
+  layer.add(emitter);
+  scene.time.delayedCall(3200, () => emitter.stop());
+}

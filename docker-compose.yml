@@ -1,0 +1,21 @@
+# Worker na nuvem (VPS com Docker). O painel pode continuar onde estiver (ex.: Vercel).
+#   docker compose up -d --build      liga (e religa sozinho se o servidor reiniciar)
+#   docker compose logs -f worker     acompanha
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    env_file: .env
+    environment:
+      WORKER_NAME: nuvem
+      # Fotos baixadas ficam guardadas entre uma partida e outra (só baixa quem é novo)
+      AVATAR_CACHE_DIR: /cache/avatars
+    volumes:
+      - avatar-cache:/cache/avatars
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb
+
+volumes:
+  avatar-cache:

@@ -1,0 +1,41 @@
+{
+  "name": "follower-arena",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma automatizada de batalhas 2D com os participantes do Instagram (e futuramente TikTok).",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @follower-arena/web",
+    "game": "npm run dev -w @follower-arena/game",
+    "game:build": "npm run build -w @follower-arena/game",
+    "engine:bench": "npm run bench -w @follower-arena/game-engine --",
+    "engine:replay": "npm run replay -w @follower-arena/game-engine --",
+    "worker": "npm run game:build && npm run start -w @follower-arena/worker",
+    "match": "npm run game:build && npm run match -w @follower-arena/worker --",
+    "match:render": "npm run game:build && npm run render -w @follower-arena/worker --",
+    "video:demo": "npm run game:build && npm run demo -w @follower-arena/worker --",
+    "perf": "npm run game:build && npm run perf -w @follower-arena/worker --",
+    "build": "npm run build -w @follower-arena/web",
+    "start": "npm run start -w @follower-arena/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:seed": "npm run seed -w @follower-arena/database",
+    "db:seed:reset": "npm run seed:reset -w @follower-arena/database",
+    "admin:create": "npm run create-admin -w @follower-arena/database --"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

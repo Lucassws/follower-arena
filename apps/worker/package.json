@@ -1,0 +1,22 @@
+{
+  "name": "@follower-arena/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "match": "tsx src/cli.ts match",
+    "render": "tsx src/cli.ts render",
+    "demo": "tsx src/cli.ts demo",
+    "start": "tsx src/daemon.ts",
+    "perf": "tsx src/perf.ts"
+  },
+  "dependencies": {
+    "@follower-arena/database": "*",
+    "@follower-arena/instagram": "*",
+    "@follower-arena/game-engine": "*",
+    "@follower-arena/shared": "*",
+    "date-fns": "^4.4.0",
+    "puppeteer-core": "^26.0.0"
+  }
+}
