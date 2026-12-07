@@ -9,7 +9,8 @@
     "render": "tsx src/cli.ts render",
     "demo": "tsx src/cli.ts demo",
     "start": "tsx src/daemon.ts",
-    "perf": "tsx src/perf.ts"
+    "perf": "tsx src/perf.ts",
+    "telegram": "tsx src/telegram-setup.ts"
   },
   "dependencies": {
     "@follower-arena/database": "*",

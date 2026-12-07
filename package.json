@@ -18,6 +18,7 @@
     "engine:bench": "npm run bench -w @follower-arena/game-engine --",
     "engine:replay": "npm run replay -w @follower-arena/game-engine --",
     "worker": "npm run game:build && npm run start -w @follower-arena/worker",
+    "telegram": "npm run telegram -w @follower-arena/worker --silent",
     "match": "npm run game:build && npm run match -w @follower-arena/worker --",
     "match:render": "npm run game:build && npm run render -w @follower-arena/worker --",
     "video:demo": "npm run game:build && npm run demo -w @follower-arena/worker --",

@@ -21,9 +21,11 @@ import {
   notifyOnSuccess,
   notifyWebhookOnly,
   panelLink,
+  sendTelegramText,
   sendTelegramVideo,
   telegramVideoOn,
 } from "./notify";
+import { buildCaption } from "./caption";
 import { discardMatches, renderMatch, runMatch } from "./pipeline";
 import { dailyJobKey, dueDailyMatch } from "./scheduler";
 
@@ -203,7 +205,7 @@ async function notifySuccess(matchId: string) {
     .single();
   if (!m || m.status !== "completed") return;
   const { data: podium } = await db.from("match_results").select("position, username").eq("match_id", matchId).order("position");
-  const { data: account } = await db.from("social_accounts").select("platform").eq("id", m.social_account_id).single();
+  const { data: account } = await db.from("social_accounts").select("platform, handle").eq("id", m.social_account_id).single();
   const medals = ["🥇", "🥈", "🥉"];
   const lines = (podium ?? []).map((p) => `${medals[p.position - 1]} @${p.username}`).join("\n");
   const date = m.match_date.split("-").reverse().join("/");
@@ -234,6 +236,7 @@ async function notifySuccess(matchId: string) {
       }
       if (sent) {
         await notifyWebhookOnly(text);
+        await sendCaption(m, podium ?? [], account?.handle);
         return;
       }
       // Grande demais (ou falhou): manda um link para baixar, válido por 7 dias
@@ -242,11 +245,38 @@ async function notifySuccess(matchId: string) {
         .createSignedUrl(job.video_path, 7 * 24 * 3600, { download: `arena-${m.match_date}.mp4` });
       if (link?.signedUrl) {
         await notify(`${text}\n\n⬇️ Baixar o vídeo (link vale 7 dias):\n${link.signedUrl}`);
+        await sendCaption(m, podium ?? [], account?.handle);
         return;
       }
     }
   }
   await notify(text);
+  await sendCaption(m, podium ?? [], account?.handle);
+}
+
+/** Legenda pronta para o post, numa mensagem só dela (segure o dedo nela no Telegram → Copiar). */
+async function sendCaption(
+  m: { match_date: string; participant_count: number; social_account_id: string },
+  podium: { position: number; username: string }[],
+  handle: string | undefined,
+) {
+  if (!process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_SEND_CAPTION === "0") return;
+  const { data: s } = await db
+    .from("application_settings")
+    .select("entry_keyword, match_time")
+    .eq("social_account_id", m.social_account_id)
+    .maybeSingle();
+  await sendTelegramText("📝 Legenda para o post (segure o dedo → Copiar):");
+  await sendTelegramText(
+    buildCaption({
+      date: m.match_date,
+      participants: m.participant_count,
+      podium,
+      handle: handle ?? "",
+      keyword: s?.entry_keyword ?? "ARENA",
+      matchTime: s?.match_time,
+    }),
+  );
 }
 
 /**

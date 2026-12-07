@@ -54,6 +54,24 @@ export async function sendTelegramVideo(caption: string, video: Blob, filename: 
   return false;
 }
 
+/** Uma mensagem só no Telegram (ex.: a legenda pronta para copiar). */
+export async function sendTelegramText(text: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) console.warn(`[aviso] Telegram respondeu ${res.status}`);
+  } catch (err) {
+    console.warn(`[aviso] não foi possível enviar ao Telegram: ${String(err)}`);
+  }
+}
+
 /** Só o webhook do Discord/Slack (quando o Telegram já recebeu o vídeo). */
 export async function notifyWebhookOnly(text: string): Promise<void> {
   const hook = process.env.ALERT_WEBHOOK_URL;

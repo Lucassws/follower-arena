@@ -271,8 +271,9 @@ Configure no `.env` (um ou os dois canais) e reinicie o worker:
 
 - **Telegram:**
   1. No Telegram, fale com **@BotFather** → `/newbot` → copie o token para `TELEGRAM_BOT_TOKEN`.
-  2. Mande qualquer mensagem para o seu bot e abra `https://api.telegram.org/bot<TOKEN>/getUpdates` no navegador.
-  3. Copie o número de `"chat":{"id":…}` para `TELEGRAM_CHAT_ID`.
+  2. Mande qualquer mensagem para o seu bot (ele não responde; é normal) e rode `npm run telegram`.
+  3. O comando confere o token e mostra a linha `TELEGRAM_CHAT_ID=…`: copie para o `.env` e rode de novo para
+     receber uma mensagem de teste.
 - **Discord/Slack:** crie um webhook no canal e cole a URL em `ALERT_WEBHOOK_URL`.
 
 Você recebe "🎬 vídeo pronto" com o pódio e "⚠️ falhou" quando uma tarefa desiste. Para receber só as falhas, use
@@ -282,6 +283,11 @@ Você recebe "🎬 vídeo pronto" com o pódio e "⚠️ falhou" quando uma tare
 pódio na legenda, pronto para baixar e postar. Robôs do Telegram só enviam arquivos de até 50 MB; se o vídeo for
 maior (ou o envio falhar), chega um link para baixar que vale 7 dias. Para receber só o texto, use
 `TELEGRAM_SEND_VIDEO=0`. O Discord/Slack recebe só o texto.
+
+**Legenda pronta:** logo depois do vídeo chega, numa mensagem separada, a legenda para o post (data, número de
+participantes, pódio com @, como entrar com a palavra-chave e o horário das Configurações, e hashtags). No
+Telegram, segure o dedo nela → Copiar. O texto fica em `apps/worker/src/caption.ts`. Para desligar:
+`TELEGRAM_SEND_CAPTION=0`.
 
 ## Instagram
 

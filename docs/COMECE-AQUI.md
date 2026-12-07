@@ -436,18 +436,26 @@ baixar e postar no Instagram. Se algo der errado, chega "⚠️ falhou".
 
 > Vídeos acima de 50 MB o Telegram não deixa robô enviar: nesse caso chega um link para baixar (vale 7 dias).
 > O vídeo de teste também chega, marcado como "🧪 TESTE".
+>
+> Logo depois do vídeo chega a **legenda pronta para o post**, com o pódio e o "comente ARENA". No Telegram,
+> segure o dedo na mensagem → **Copiar**, e cole na legenda do Instagram.
 
 1. No Telegram, procure **@BotFather** → envie `/newbot` → escolha um nome e um usuário terminado em `bot`.
 2. Ele responde com um **token** (algo como `123456:ABC...`). Guarde.
-3. Abra uma conversa com o **seu bot novo** e mande qualquer mensagem (ex.: "oi").
-4. No navegador, abra `https://api.telegram.org/botSEU_TOKEN/getUpdates` (troque `SEU_TOKEN` pelo token, sem
-   espaços). Procure `"chat":{"id":` e copie o número que vem depois.
-5. No `.env` (`notepad .env`), apague o `#` das linhas e preencha:
+3. Abra uma conversa com o **seu bot novo**, toque em **Iniciar** e mande qualquer mensagem (ex.: "oi").
+   **É normal ele não responder nada**: o robô só envia os avisos, não conversa.
+4. No `.env` (`notepad .env`), adicione a linha do token (sem `#` na frente) e salve:
 
    ```
    TELEGRAM_BOT_TOKEN=123456:ABC...
-   TELEGRAM_CHAT_ID=987654321
    ```
+
+5. No PowerShell, na pasta do projeto, rode `npm run telegram`. Ele confere o token e mostra uma linha como
+   `TELEGRAM_CHAT_ID=987654321`. Copie essa linha para o `.env`, salve e rode `npm run telegram` de novo: chega
+   "✅ avisos ligados!" no seu Telegram.
+
+   > Não precisa abrir nenhum endereço no navegador. (Se tentar o `api.telegram.org/bot.../getUpdates` e der
+   > "Not Found", é porque o token ficou errado no endereço: faltou o `bot` antes dele, sobrou espaço ou os `< >`.)
 
 6. Feche a janela do worker e abra de novo (`npm run worker`), ou reinicie o PC, para ele ler o arquivo novo.
    Na primeira linha ele mostra `Avisos no celular: telegram`. Se mostrar "desligados", o `.env` não foi salvo
