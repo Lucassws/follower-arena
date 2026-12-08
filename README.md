@@ -289,6 +289,21 @@ participantes, pódio com @, como entrar com a palavra-chave e o horário das Co
 Telegram, segure o dedo nela → Copiar. O texto fica em `apps/worker/src/caption.ts`. Para desligar:
 `TELEGRAM_SEND_CAPTION=0`.
 
+## Ranking público (`/ranking`)
+
+Página aberta, sem login, para os seguidores: `https://<seu-painel>/ranking`.
+
+- `/ranking`: a última partida (pódio, classificação paginada de 100 em 100, busca pelo @), os maiores
+  campeões e as partidas anteriores.
+- `/ranking/AAAA-MM-DD`: a partida daquele dia, com setas para o dia anterior e o seguinte.
+- `/ranking/historico`: todas as partidas, com o campeão de cada uma.
+
+Segurança: o visitante usa a chave pública (`anon`), que **não lê nenhuma tabela**. A página só chama as
+funções `public_arena_matches`, `public_arena_match`, `public_arena_ranking` e `public_arena_champions`
+(migration 12). Elas devolvem só partidas do dia concluídas (nunca teste ou em andamento) e só posição, @, foto,
+causa e tempo. Quem foi excluído (pediu para sair) aparece como "Participante removido". O `proxy.ts` libera
+apenas `/ranking` e as páginas abaixo dele; o resto do painel continua exigindo login.
+
 ## Instagram
 
 Como funciona por dentro:
@@ -383,6 +398,7 @@ npm install
    9. `20261205000009_unified_login.sql`
    10. `20261205000010_arena_v2.sql`
    11. `20261206000011_test_and_rerun.sql` (botões "partida de teste" e "partida do dia")
+   12. `20261208000012_public_ranking.sql` (página pública `/ranking`)
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 

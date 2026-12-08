@@ -430,6 +430,45 @@ export type Database = {
       request_match_now: { Args: { p_social_account_id: string }; Returns: string };
       request_match: { Args: { p_social_account_id: string; p_mode: "test" | "daily"; p_replace?: boolean }; Returns: string };
       request_video_retry: { Args: { p_match_id: string }; Returns: string };
+      public_arena_matches: {
+        Args: { p_platform?: PlatformId; p_limit?: number; p_offset?: number };
+        Returns: {
+          match_date: string;
+          participant_count: number;
+          duration_ms: number | null;
+          champion: string | null;
+          champion_avatar: string | null;
+          total: number;
+        }[];
+      };
+      public_arena_match: {
+        Args: { p_platform?: PlatformId; p_date?: string | null };
+        Returns: {
+          match_date: string;
+          participant_count: number;
+          duration_ms: number | null;
+          stored_count: number;
+          prev_date: string | null;
+          next_date: string | null;
+          handle: string;
+          keyword: string | null;
+        }[];
+      };
+      public_arena_ranking: {
+        Args: { p_platform: PlatformId; p_date: string; p_search?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          final_position: number | null;
+          username: string | null;
+          avatar_path: string | null;
+          elimination_cause: string | null;
+          eliminated_at_ms: number | null;
+          total: number;
+        }[];
+      };
+      public_arena_champions: {
+        Args: { p_platform?: PlatformId; p_limit?: number };
+        Returns: { username: string; avatar_path: string | null; wins: number; podiums: number; last_win: string | null }[];
+      };
       ig_claim_events: { Args: { p_ids?: string[]; p_limit?: number }; Returns: InstagramEventRow[] };
       ig_finish_event: {
         Args: { p_id: string; p_ok: boolean; p_error?: string; p_ignored?: boolean };

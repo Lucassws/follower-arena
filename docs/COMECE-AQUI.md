@@ -127,7 +127,7 @@ O painel só pode ter **você** como usuário.
 
 ### 2.3 Criar as tabelas (rodar as "migrations")
 
-São 11 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
+São 12 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
 `supabase\migrations`. Rode **um por vez, nesta ordem**:
 
 1. `20261205000001_initial_schema.sql`
@@ -141,6 +141,7 @@ São 11 arquivos com as instruções que montam o banco. Eles estão na pasta do
 9. `20261205000009_unified_login.sql` (login unificado da Meta, Etapa 7)
 10. `20261205000010_arena_v2.sql` (Arena 2.0: vida, eventos e até 1 milhão de participantes)
 11. `20261206000011_test_and_rerun.sql` (botões "Rodar partida de teste" e "Rodar partida do dia")
+12. `20261208000012_public_ranking.sql` (página pública do ranking, Etapa 12)
 
 > **Já tinha rodado as anteriores?** Rode só as que faltam, na ordem. Rodar de novo uma que já foi dá erro de
 > "already exists": não tem problema, é só pular para a próxima.
@@ -473,6 +474,33 @@ e os textos em inglês prontos para colar. Depois de aprovado, mude o app para *
 pessoa pode participar.
 
 Se a Meta recusar, copie a mensagem de recusa e me mande: eu ajusto o que for preciso.
+
+---
+
+## Etapa 12: página pública do ranking (5 min)
+
+Os seguidores podem ver, **sem login**, o resultado da última partida, procurar o próprio @, ver as partidas
+anteriores e os maiores campeões. O endereço é o do seu painel com `/ranking` no fim, por exemplo:
+
+```
+https://follower-arena-web-beryl.vercel.app/ranking
+```
+
+1. Rode a migration `20261208000012_public_ranking.sql` no SQL Editor do Supabase (como na Etapa 2.3).
+2. Mande o código para o GitHub (veja "Quando eu mudar o código", mais abaixo). A Vercel publica sozinha.
+3. Abra o endereço numa aba anônima do navegador para conferir que abre sem login.
+4. Coloque o link na bio do Instagram (Editar perfil → Links).
+
+O que aparece lá:
+
+- Só partidas **do dia** já **concluídas** (com o vídeo pronto). Partidas de teste e partidas em andamento
+  nunca aparecem.
+- Posição, @ e foto de cada participante, como saiu e quanto tempo durou. Nas partidas gigantes (mais de
+  20.000), aparecem os 1.000 primeiros.
+- Quem pediu para sair da arena aparece como "Participante removido", sem @ e sem foto.
+- O painel continua exigindo login: a página pública não lê nada além disso.
+
+> Se a página mostrar "O ranking está indisponível agora", a migration 12 ainda não foi rodada.
 
 ---
 

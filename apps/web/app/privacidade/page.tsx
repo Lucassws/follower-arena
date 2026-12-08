@@ -48,7 +48,11 @@ export default function PrivacyPage() {
 
         <h2>Onde aparecem</h2>
         <p>
-          O nome de usuário e a foto aparecem nos vídeos das partidas, publicados no nosso perfil. Os dados ficam
+          O nome de usuário e a foto aparecem nos vídeos das partidas, publicados no nosso perfil, e na{" "}
+          <a className="text-violet-300 underline" href="/ranking">
+            página pública do ranking
+          </a>{" "}
+          (posição em cada partida e número de vitórias). Quem pede para sair deixa de aparecer no ranking. Os dados ficam
           armazenados em servidores seguros (Supabase), com acesso restrito à administração.
         </p>
 

@@ -5,11 +5,15 @@ import { NextResponse, type NextRequest } from "next/server";
  * Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
  * A verificação de admin de verdade acontece no servidor (requireAdmin + RLS).
  */
-/** Páginas abertas ao público: webhook da Meta (protegido por assinatura) e política de privacidade. */
-const PUBLIC_PATHS = ["/api/instagram/webhook", "/privacidade"];
+/**
+ * Páginas abertas ao público: webhook da Meta (protegido por assinatura), política de privacidade e
+ * ranking (lê só as funções públicas do banco).
+ */
+const PUBLIC_PATHS = ["/api/instagram/webhook", "/privacidade", "/ranking"];
 
 export async function proxy(request: NextRequest) {
-  if (PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p))) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  if (PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return NextResponse.next();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const isLogin = request.nextUrl.pathname.startsWith("/login");
