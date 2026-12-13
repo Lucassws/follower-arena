@@ -6,7 +6,7 @@
  *       grava no banco e gera o vídeo
  *   npm run render -- <match_id>
  *       gera (ou refaz) o vídeo de uma partida já calculada
- *   npm run demo -- [--n 300] [--seed 42] [--out demo.mp4] [--fps 30]
+ *   npm run demo -- [--n 300] [--seed 42] [--out demo.mp4] [--fps 30] [--theme natal]
  *       vídeo de teste com participantes fictícios, sem banco
  */
 import { resolve } from "node:path";
@@ -32,6 +32,7 @@ async function demo() {
       fps: { type: "string", default: "30" },
       video: { type: "string", default: "60" },
       "no-sound": { type: "boolean", default: false },
+      theme: { type: "string", default: "default" },
     },
   });
   const n = Number(values.n);
@@ -60,6 +61,7 @@ async function demo() {
       introText: "HOJE: {participantes} SEGUIDORES NA ARENA!",
       championText: "PARABÉNS AO CAMPEÃO!",
       outroText: "Quer participar da próxima batalha? Comente {palavra} no nosso último post!",
+      theme: values.theme === "natal" || values.theme === "christmas" ? "christmas" : "default",
     },
     outFile,
     fps: Number(values.fps),

@@ -32,6 +32,13 @@ describe("configuração da partida", () => {
     expect(readMatchSettings({})).toMatchObject({ speed: 1, obstacleCount: 6, labelThreshold: 250, sound: true });
   });
 
+  it("tema: a opção \"Tema\" liga o tema atual e fica guardada no snapshot", () => {
+    expect(matchSettingsFrom(settings({ visual_theme: "theme" })).theme).toBe("christmas");
+    expect(matchSettingsFrom(settings({ visual_theme: "default" })).theme).toBe("default");
+    expect(readMatchSettings(JSON.parse(JSON.stringify(matchSettingsFrom(settings({ visual_theme: "theme" }))))).theme).toBe("christmas");
+    expect(readMatchSettings({}).theme).toBe("default");
+  });
+
   it("classificação no formato do banco: uma linha por participante, campeão sem eliminação", () => {
     const roster = prepareRoster(fakePeople(30, 3).map((p) => ({ id: p.platform_user_id, username: p.username })), 3);
     const rows = standingsPayload(simulateMatch(roster, { seed: 3, battleSeconds: 15 }));

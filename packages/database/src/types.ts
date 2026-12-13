@@ -201,6 +201,7 @@ export interface ApplicationSettingsRow {
   sound_volume: number;
   video_duration_seconds: number;
   label_threshold: number;
+  visual_theme: "default" | "theme";
   entry_keyword: string;
   intro_text: string;
   champion_text: string;
@@ -485,6 +486,7 @@ export type Database = {
         Args: { p_days?: number; p_timezone?: string };
         Returns: { dimension: "source" | "page" | "device" | "match"; key: string; views: number }[];
       };
+      public_arena_theme: { Args: { p_platform?: PlatformId }; Returns: "default" | "theme" | null };
       public_arena_champions: {
         Args: { p_platform?: PlatformId; p_limit?: number };
         Returns: { username: string; avatar_path: string | null; wins: number; podiums: number; last_win: string | null }[];

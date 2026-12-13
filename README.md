@@ -131,6 +131,22 @@ seed, duração, velocidade, obstáculos).
   `start_match_large` / `record_match_outcome_large`.
 - Para ver o ritmo: `npx tsx packages/game-engine/scripts/pacing.ts 44 8 "2,10,100,1000,20000"`.
 
+### Arena 2.1: tema de Natal (só visual)
+
+- Configuração `visual_theme` (`default` | `theme`, migration `20261214000014_visual_theme.sql`), válida para
+  vídeo, som, ranking e painel. `theme` liga o **tema atual** (`CURRENT_THEME` em `packages/shared/src/theme.ts`,
+  hoje `christmas`). Só existe um tema no código por vez: um tema novo substitui o anterior.
+- O worker resolve o tema ao criar a partida e guarda em `settings_snapshot.theme`; o jogo recebe `theme`
+  (ou `?theme=natal` na URL; `npm run video:demo -- --theme natal`).
+- Jogo (`apps/game/src/theme.ts` → `PALETTES`): fundo vermelho, neve, luzinhas, parede de bengala, estrela no
+  lugar do espinho, bola de árvore no lugar do bumper, presente no lugar do coração, bola de árvore
+  explosiva no lugar da bomba, gorro no campeão.
+  O motor não muda: mesma física, mesmo resultado.
+- Som de Natal (`apps/game/src/sounds.ts`): sinos e guizos no lugar dos efeitos, "Jingle Bells" (domínio público)
+  baixinho durante a batalha e o refrão no pódio. Tudo sintetizado, sem arquivos de áudio.
+- Ranking e painel: classe `.theme-christmas` em `globals.css` (troca violeta/azul por vermelho/dourado) e neve
+  em CSS (parada para quem prefere menos movimento). O ranking lê o tema pela função `public_arena_theme`.
+
 ## Desempenho
 
 ```powershell
@@ -407,6 +423,7 @@ npm install
    11. `20261206000011_test_and_rerun.sql` (botões "partida de teste" e "partida do dia")
    12. `20261208000012_public_ranking.sql` (página pública `/ranking`)
    13. `20261213000013_ranking_views.sql` (métricas de acesso ao ranking)
+   14. `20261214000014_visual_theme.sql` (tema visual: Natal)
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ApplicationSettingsRow } from "@follower-arena/database";
-import { renderTemplate } from "@follower-arena/shared";
+import { renderTemplate, THEME_LABELS, THEME_SETTINGS } from "@follower-arena/shared";
 import { useActionState, useState } from "react";
 import { buttonClass, Card, cn, inputClass } from "@/components/ui";
 import { saveSettings, type SettingsState } from "./actions";
@@ -117,6 +117,19 @@ export function SettingsForm({
             hint="Entre 15 e 180. Pode passar alguns segundos: o campeão é sempre decidido dentro do jogo"
           >
             <input type="number" name="video_duration_seconds" min={15} max={180} defaultValue={settings.video_duration_seconds} className={inputClass} />
+          </Field>
+          <Field
+            label="Tema visual"
+            error={fe.visual_theme}
+            hint="Vale para tudo: vídeo, som, ranking público e painel. Normal = o visual de sempre. Tema = o tema atual (Natal: neve, fundo vermelho, gorro no campeão, presente que dá vida, estrela no lugar do espinho e Jingle Bells)"
+          >
+            <select name="visual_theme" defaultValue={settings.visual_theme ?? "default"} className={inputClass}>
+              {THEME_SETTINGS.map((t) => (
+                <option key={t} value={t}>
+                  {THEME_LABELS[t]}
+                </option>
+              ))}
+            </select>
           </Field>
           {/* Os nomes só aparecem no pódio (desde a Arena 2.0); o campo continua salvo para não quebrar nada */}
           <input type="hidden" name="label_threshold" value={settings.label_threshold} />

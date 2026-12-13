@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseMatchTime } from "./schedule";
+import { THEME_SETTINGS } from "./theme";
 
 const text = (max: number) => z.string().trim().min(1, "Obrigatório").max(max, `Máximo de ${max} caracteres`);
 
@@ -31,6 +32,7 @@ export const arenaSettingsSchema = z.object({
   sound_volume: z.coerce.number().int().min(0).max(100),
   video_duration_seconds: z.coerce.number().int().min(15).max(180),
   label_threshold: z.coerce.number().int().min(0).max(5000),
+  visual_theme: z.enum(THEME_SETTINGS).default("default"),
   entry_keyword: z
     .string()
     .trim()

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import type { ApplicationSettingsRow, Json } from "@follower-arena/database";
 import type { MatchOutcome } from "@follower-arena/game-engine";
+import { resolveTheme, type Theme } from "@follower-arena/shared";
 
 export const ROOT_DIR = fileURLToPath(new URL("../../../", import.meta.url));
 export const GAME_DIST_DIR = fileURLToPath(new URL("../../game/dist/", import.meta.url));
@@ -34,6 +35,8 @@ export interface MatchSettings {
   introText: string;
   championText: string;
   outroText: string;
+  /** Tema visual do vídeo (o tema ligado quando a partida foi criada). */
+  theme: Theme;
 }
 
 export function matchSettingsFrom(s: ApplicationSettingsRow): MatchSettings {
@@ -49,6 +52,7 @@ export function matchSettingsFrom(s: ApplicationSettingsRow): MatchSettings {
     introText: s.intro_text,
     championText: s.champion_text,
     outroText: s.outro_text,
+    theme: resolveTheme(s.visual_theme),
   };
 }
 
@@ -69,6 +73,8 @@ export function readMatchSettings(snapshot: Json): MatchSettings {
     introText: str("introText", "HOJE: {participantes} SEGUIDORES NA ARENA!"),
     championText: str("championText", "PARABÉNS AO CAMPEÃO!"),
     outroText: str("outroText", "Quer participar da próxima batalha? Comente {palavra} no nosso último post!"),
+    // Partidas antigas (antes dos temas) ficam com o visual normal
+    theme: o.theme === "christmas" ? "christmas" : "default",
   };
 }
 

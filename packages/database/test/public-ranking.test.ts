@@ -140,3 +140,15 @@ describe("ranking público", () => {
     ]);
   });
 });
+
+describe("tema visual público", () => {
+  const theme = () => asAnon((tx) => tx.query<{ t: string }>("select public_arena_theme('instagram') t")).then((r) => r.rows[0]!.t);
+  it("devolve a opção escolhida (normal por padrão) e só aceita normal/tema", async () => {
+    expect(await theme()).toBe("default");
+    await db.query("update application_settings set visual_theme = 'theme'");
+    expect(await theme()).toBe("theme");
+    await db.query("update application_settings set visual_theme = 'default'");
+    expect(await theme()).toBe("default");
+    await expect(db.query("update application_settings set visual_theme = 'christmas'")).rejects.toThrow();
+  });
+});

@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 /** Enquanto `active`, recarrega os dados da página a cada `seconds` (ex.: partida rodando). */
-export function AutoRefresh({ active, seconds = 5 }: { active: boolean; seconds?: number }) {
+export function AutoRefresh({
+  active,
+  seconds = 5,
+}: {
+  active: boolean;
+  seconds?: number;
+}) {
   const router = useRouter();
   useEffect(() => {
     if (!active) return;

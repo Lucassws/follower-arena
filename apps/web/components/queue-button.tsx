@@ -36,11 +36,19 @@ export function QueueButton({
       }}
       className={className}
     >
-      <button type="submit" disabled={pending} className={cn(buttonClass(variant), "w-full sm:w-auto")}>
+      <button
+        type="submit"
+        disabled={pending}
+        className={cn(buttonClass(variant), "w-full sm:w-auto")}
+      >
         {pending ? pendingLabel : label}
       </button>
-      {state.error && <p className="mt-2 text-xs text-rose-300">{state.error}</p>}
-      {state.ok && !pending && dismissed !== state && <p className="mt-2 text-xs text-emerald-300">{state.ok}</p>}
+      {state.error && (
+        <p className="mt-2 text-xs text-rose-300">{state.error}</p>
+      )}
+      {state.ok && !pending && dismissed !== state && (
+        <p className="mt-2 text-xs text-emerald-300">{state.ok}</p>
+      )}
     </form>
   );
 }

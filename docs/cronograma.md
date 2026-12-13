@@ -8,7 +8,7 @@ comentários mostram o que o público mais curte.
 
 | Semana | Atualização | O que muda para quem joga |
 |---|---|---|
-| 15–21/12 | **2.1 Arena de Natal** | Neve caindo, arena decorada, gorro de Papai Noel no campeão, presente que devolve vida (no lugar do coração). Liga e desliga nas Configurações. |
+| 15–21/12 | **2.1 Arena de Natal** ✅ pronta | Neve caindo, fundo vermelho, parede de bengala, estrela no lugar do espinho, gorro de Papai Noel no campeão, presente que devolve vida (no lugar do coração), bola de árvore explosiva, Jingle Bells. Ranking e painel também. Liga e desliga nas Configurações. |
 | 22–28/12 | **2.2 Página do jogador** | `/ranking/@seu_usuario`: todas as partidas da pessoa, melhor posição, vitórias e sequência. Botão "compartilhar" com uma imagem pronta ("Fiquei em 12º de 3.500!"). |
 | 29/12–04/01 | **2.3 Ano Novo + Retrospectiva** | Fogos no pódio. Post e página "Retrospectiva 2026": maiores campeões, maior partida, quem durou mais. |
 
@@ -42,5 +42,5 @@ comentários mostram o que o público mais curte.
 - Mudanças no **motor do jogo** mudam o resultado das partidas novas, nunca das antigas: cada partida guarda a
   versão do motor. Subir a versão (2.1, 2.2...) a cada mudança no motor.
 - Testar cada novidade com **Rodar partida de teste** antes de valer para a partida do dia.
-- Novidades de visual que dependem de data (Natal, Ano Novo) ficam ligadas por configuração, para poder
-  desligar sem mexer no código.
+- Temas de data (Natal, Ano Novo...) usam a opção **Tema** das Configurações: só existe um tema no código por
+  vez, e o novo substitui o anterior. **Normal** volta tudo ao visual de sempre sem mexer no código.

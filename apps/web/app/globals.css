@@ -35,3 +35,77 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------------------------------------------------------------------
+   Tema de Natal (ranking público e painel). Ligado pelo "Tema visual" nas Configurações.
+   As classes do painel usam violeta/azul do Tailwind: aqui elas viram vermelho/dourado (fundo com verde).
+   --------------------------------------------------------------------------- */
+.theme-christmas {
+  --color-violet-200: #fecaca;
+  --color-violet-300: #fca5a5;
+  --color-violet-400: #f87171;
+  --color-violet-500: #ef4444;
+  --color-violet-600: #dc2626;
+  --color-violet-900: #7f1d1d;
+  --color-violet-950: #450a0a;
+  --color-blue-300: #fde68a;
+  --color-blue-400: #fbbf24;
+  --color-blue-500: #f59e0b;
+  --color-blue-950: #451a03;
+  --color-fuchsia-200: #bbf7d0;
+  --color-fuchsia-500: #22c55e;
+  --color-brand-violet: #ef4444;
+  --color-brand-blue: #f59e0b;
+  --color-page: #120709;
+  --color-surface: #1c0d10;
+  --color-surface-2: #261317;
+
+  position: relative;
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(220 38 38 / 0.22), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(34 197 94 / 0.12), transparent 60%),
+    radial-gradient(900px 500px at 50% 110%, rgb(250 204 21 / 0.06), transparent 60%),
+    var(--color-page);
+  background-attachment: fixed;
+}
+
+/* Neve: duas camadas de flocos (pontinhos) descendo devagar, sem bloquear cliques */
+.snow {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+}
+.snow::before,
+.snow::after {
+  content: "";
+  position: absolute;
+  inset: -100% 0 0 0;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(3px 3px at 120px 90px, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(2px 2px at 200px 160px, rgb(255 255 255 / 0.6), transparent 60%),
+    radial-gradient(3px 3px at 60px 210px, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(2px 2px at 170px 260px, rgb(255 255 255 / 0.7), transparent 60%);
+  background-size: 240px 300px;
+  animation: snow-fall 22s linear infinite;
+}
+.snow::after {
+  background-size: 380px 420px;
+  opacity: 0.6;
+  animation-duration: 34s;
+  transform: translateX(60px);
+}
+@keyframes snow-fall {
+  to {
+    transform: translateY(50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow::before,
+  .snow::after {
+    animation: none;
+  }
+}

@@ -143,6 +143,7 @@ São 13 arquivos com as instruções que montam o banco. Eles estão na pasta do
 11. `20261206000011_test_and_rerun.sql` (botões "Rodar partida de teste" e "Rodar partida do dia")
 12. `20261208000012_public_ranking.sql` (página pública do ranking, Etapa 12)
 13. `20261213000013_ranking_views.sql` (quantas pessoas acessam o ranking, Etapa 12)
+14. `20261214000014_visual_theme.sql` (tema de Natal: vídeo, ranking e painel)
 
 > **Já tinha rodado as anteriores?** Rode só as que faltam, na ordem. Rodar de novo uma que já foi dá erro de
 > "already exists": não tem problema, é só pular para a próxima.
@@ -505,6 +506,19 @@ O que aparece lá:
 **Acessos ao ranking** mostra visitantes por dia, buscas pelo @, de onde vieram (Instagram, link direto...) e
 se usam celular ou computador. Não usa cookie nem guarda IP. Os números começam a contar depois que a migration
 for rodada e o código publicado.
+
+**Tema visual:** rode a migration `20261214000014_visual_theme.sql`. Em **Configurações → Jogo → Tema visual**
+há só duas opções, e elas valem para **tudo** (vídeo, som, página do ranking e painel):
+
+- **Normal** (padrão): tudo como sempre foi.
+- **Tema**: liga o tema atual. Hoje é o **Natal**. Quando um tema novo for feito (Ano Novo, Carnaval...), ele
+  substitui o de Natal no código e a mesma opção passa a ligar o novo.
+
+No vídeo de Natal: fundo vermelho, neve, luzinhas, parede de bengala, estrela no lugar do espinho, presente no
+lugar do coração, bola de árvore explosiva no lugar da bomba e gorro no campeão. O som também muda:
+sininhos e guizos, "Jingle Bells" baixinho durante a batalha e o refrão no pódio. A partida em si (quem
+ganha) não muda nada. Cada partida guarda o tema com que foi criada: refazer o vídeo depois mantém o visual
+(enquanto aquele tema ainda existir no código). Para ver um teste sem banco: `npm run video:demo -- --theme natal`.
 
 > Se a página mostrar "O ranking está indisponível agora", a migration 12 ainda não foi rodada.
 

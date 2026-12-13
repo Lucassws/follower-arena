@@ -1,4 +1,7 @@
-type IconType = React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+type IconType = React.ComponentType<{
+  className?: string;
+  "aria-hidden"?: boolean;
+}>;
 import Link from "next/link";
 import type { Tone } from "@/lib/format";
 
@@ -6,15 +9,32 @@ export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Card({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={cn("rounded-2xl border border-line bg-surface/90 p-5 shadow-lg shadow-black/20", className)}>
+    <div
+      className={cn(
+        "rounded-2xl border border-line bg-surface/90 p-5 shadow-lg shadow-black/20",
+        className,
+      )}
+    >
       {children}
     </div>
   );
 }
 
-export function CardTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+export function CardTitle({
+  children,
+  action,
+}: {
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
       <h2 className="text-sm font-semibold text-ink">{children}</h2>
@@ -52,9 +72,20 @@ const TONES: Record<Tone, string> = {
   accent: "bg-violet-500/10 text-violet-300 ring-violet-400/20",
 };
 
-export function Badge({ tone = "neutral", children }: { tone?: Tone; children: React.ReactNode }) {
+export function Badge({
+  tone = "neutral",
+  children,
+}: {
+  tone?: Tone;
+  children: React.ReactNode;
+}) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[tone])}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        TONES[tone],
+      )}
+    >
       {children}
     </span>
   );
@@ -83,12 +114,19 @@ export function StatCard({
   return (
     <Card className="flex items-start gap-4">
       {Icon && (
-        <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br", iconTone)}>
+        <div
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br",
+            iconTone,
+          )}
+        >
           <Icon className="size-5" aria-hidden />
         </div>
       )}
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-3">{label}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-3">
+          {label}
+        </p>
         <p className="mt-1 truncate text-2xl font-semibold">{value}</p>
         {hint && <p className="mt-0.5 truncate text-xs text-ink-2">{hint}</p>}
       </div>
@@ -111,7 +149,9 @@ export function EmptyState({
         <Icon className="size-6 text-violet-300" aria-hidden />
       </div>
       <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-md text-sm text-ink-2">{children}</div>}
+      {children && (
+        <div className="mt-1 max-w-md text-sm text-ink-2">{children}</div>
+      )}
     </div>
   );
 }
@@ -132,13 +172,17 @@ export function ButtonLink({
   );
 }
 
-export function buttonClass(variant: "primary" | "secondary" | "danger" = "secondary") {
+export function buttonClass(
+  variant: "primary" | "secondary" | "danger" = "secondary",
+) {
   return cn(
     "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
     variant === "primary" &&
       "bg-gradient-to-r from-brand-violet to-brand-blue text-white shadow-lg shadow-violet-900/30 hover:brightness-110",
-    variant === "secondary" && "border border-line bg-white/5 text-ink hover:bg-white/10",
-    variant === "danger" && "border border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20",
+    variant === "secondary" &&
+      "border border-line bg-white/5 text-ink hover:bg-white/10",
+    variant === "danger" &&
+      "border border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20",
   );
 }
 

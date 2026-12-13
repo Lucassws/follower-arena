@@ -33,6 +33,8 @@ export interface InjectedMatch {
   introText: string;
   championText: string;
   outroText: string;
+  /** Visual: "christmas" = Natal. */
+  theme?: "default" | "christmas";
 }
 
 export interface RenderOptions {

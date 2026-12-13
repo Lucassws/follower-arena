@@ -31,7 +31,10 @@ export function Avatar({
         loading="lazy"
         decoding="async"
         style={style}
-        className={cn("shrink-0 rounded-full object-cover ring-2 ring-white/10", className)}
+        className={cn(
+          "shrink-0 rounded-full object-cover ring-2 ring-white/10",
+          className,
+        )}
       />
     );
   }
@@ -41,8 +44,15 @@ export function Avatar({
     <span
       role="img"
       aria-label={`@${username}`}
-      style={{ ...style, backgroundImage: `linear-gradient(135deg, ${from}, ${to})`, fontSize: size * 0.42 }}
-      className={cn("grid shrink-0 place-items-center rounded-full font-semibold text-white ring-2 ring-white/10", className)}
+      style={{
+        ...style,
+        backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
+        fontSize: size * 0.42,
+      }}
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full font-semibold text-white ring-2 ring-white/10",
+        className,
+      )}
     >
       {avatarInitial(username)}
     </span>

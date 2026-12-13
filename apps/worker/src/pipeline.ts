@@ -306,6 +306,7 @@ export async function renderMatch(
         introText: s.introText,
         championText: s.championText,
         outroText: s.outroText,
+        theme: s.theme,
       },
       outFile,
       onProgress: opts.onProgress,

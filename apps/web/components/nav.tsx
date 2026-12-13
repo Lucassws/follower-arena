@@ -1,7 +1,13 @@
 "use client";
 
 import { InstagramIcon } from "./icons";
-import { BarChart3, LayoutDashboard, ScrollText, Settings, Music2 } from "lucide-react";
+import {
+  BarChart3,
+  LayoutDashboard,
+  ScrollText,
+  Settings,
+  Music2,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui";
@@ -10,7 +16,12 @@ const ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/instagram", label: "Instagram", icon: InstagramIcon },
   { href: "/tiktok", label: "TikTok", icon: Music2, soon: true },
-  { href: "/instagram/configuracoes", label: "Configurações", icon: Settings, match: "/configuracoes" },
+  {
+    href: "/instagram/configuracoes",
+    label: "Configurações",
+    icon: Settings,
+    match: "/configuracoes",
+  },
   { href: "/acessos", label: "Acessos ao ranking", icon: BarChart3 },
   { href: "/logs", label: "Logs", icon: ScrollText },
 ] as const;
@@ -18,16 +29,27 @@ const ITEMS = [
 function isActive(pathname: string, item: (typeof ITEMS)[number]) {
   if ("exact" in item && item.exact) return pathname === item.href;
   if ("match" in item) return pathname.includes(item.match);
-  if (item.href === "/instagram") return pathname.startsWith("/instagram") && !pathname.includes("/configuracoes");
+  if (item.href === "/instagram")
+    return (
+      pathname.startsWith("/instagram") && !pathname.includes("/configuracoes")
+    );
   return pathname.startsWith(item.href);
 }
 
-export function Nav({ orientation }: { orientation: "vertical" | "horizontal" }) {
+export function Nav({
+  orientation,
+}: {
+  orientation: "vertical" | "horizontal";
+}) {
   const pathname = usePathname();
   return (
     <nav
       aria-label="Principal"
-      className={cn(orientation === "vertical" ? "flex flex-col gap-1" : "flex gap-1 overflow-x-auto pb-1")}
+      className={cn(
+        orientation === "vertical"
+          ? "flex flex-col gap-1"
+          : "flex gap-1 overflow-x-auto pb-1",
+      )}
     >
       {ITEMS.map((item) => {
         const Icon = item.icon;
@@ -45,12 +67,19 @@ export function Nav({ orientation }: { orientation: "vertical" | "horizontal" })
             <span key={item.href} className={className} aria-disabled="true">
               <Icon className="size-4" aria-hidden />
               {item.label}
-              <span className="ml-auto rounded-full bg-white/5 px-1.5 text-[10px] uppercase tracking-wide">em breve</span>
+              <span className="ml-auto rounded-full bg-white/5 px-1.5 text-[10px] uppercase tracking-wide">
+                em breve
+              </span>
             </span>
           );
         }
         return (
-          <Link key={item.href} href={item.href} className={className} aria-current={active ? "page" : undefined}>
+          <Link
+            key={item.href}
+            href={item.href}
+            className={className}
+            aria-current={active ? "page" : undefined}
+          >
             <Icon className="size-4" aria-hidden />
             {item.label}
           </Link>

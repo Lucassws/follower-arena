@@ -22,9 +22,13 @@ export function Pagination({
     const qs = sp.toString();
     return qs ? `${basePath}?${qs}` : basePath;
   };
-  const linkClass = "inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-white/5";
+  const linkClass =
+    "inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-white/5";
   return (
-    <nav aria-label="Paginação" className="mt-6 flex items-center justify-between gap-3 text-sm">
+    <nav
+      aria-label="Paginação"
+      className="mt-6 flex items-center justify-between gap-3 text-sm"
+    >
       {page > 1 ? (
         <Link href={href(page - 1)} className={linkClass}>
           <ChevronLeft className="size-4" aria-hidden /> Anterior

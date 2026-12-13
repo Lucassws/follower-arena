@@ -15,7 +15,7 @@ import { ATLAS_KEY, avatarColor, buildAvatarAtlas, hiResAvatar } from "./avatars
 import type { GameOptions } from "./options";
 import { showPodium } from "./podium";
 import type { Sfx } from "./sounds";
-import { COLORS, FONT, hpColor, nf } from "./theme";
+import { COLORS, FONT, hpColor, nf, PALETTES, type Palette } from "./theme";
 
 type Phase = "intro" | "battle" | "finale" | "podium" | "done";
 
@@ -38,6 +38,13 @@ const BANNERS: Record<ArenaEventKind, { text: string; color: string; size: numbe
   heart: { text: "VIDA EXTRA!", color: "#f9a8d4", size: 92, sound: "reveal" },
   spinner: { text: "NOVA RODA!", color: "#a78bfa", size: 92, sound: "boing" },
   shrink: { text: "A ARENA ESTÁ FECHANDO!", color: "#fca5a5", size: 68, sound: "alarm" },
+};
+
+/** No Natal o coração vira presente e a roda nova vira estrela. */
+const CHRISTMAS_BANNERS: Partial<typeof BANNERS> = {
+  bomb: { text: "BOLA-BOMBA!", color: "#fca5a5", size: 96, sound: "beep" },
+  heart: { text: "PRESENTE: VIDA EXTRA!", color: "#86efac", size: 78, sound: "reveal" },
+  spinner: { text: "NOVA RODA!", color: "#fde68a", size: 92, sound: "boing" },
 };
 
 /** Ângulo entre a e b (fração t), pelo caminho mais curto. */
@@ -93,6 +100,7 @@ export class ArenaScene extends Phaser.Scene {
   private alpha = 1;
   private flying = 0;
   private bumperFlash = new Map<number, number>();
+  private readonly pal: Palette;
 
   constructor(
     private readonly opts: GameOptions,
@@ -101,6 +109,7 @@ export class ArenaScene extends Phaser.Scene {
     private readonly hooks: ArenaSceneEvents = {},
   ) {
     super("arena");
+    this.pal = PALETTES[opts.theme] ?? PALETTES.default;
   }
 
   // ---------------------------------------------------------------------------
@@ -152,13 +161,14 @@ export class ArenaScene extends Phaser.Scene {
         speed: { min: 40, max: 180 },
         lifespan: 220,
         scale: { start: 0.45, end: 0 },
-        tint: 0xc4b5fd,
+        tint: this.pal.sparks,
         blendMode: Phaser.BlendModes.ADD,
         emitting: false,
       })
       .setDepth(30);
 
     this.createHud();
+    if (this.pal.christmas) this.createSnow();
     this.drawWall();
     this.drawObstacles();
     this.startIntro();
@@ -169,6 +179,12 @@ export class ArenaScene extends Phaser.Scene {
       const g = this.make.graphics({}, false);
       for (let r = 12; r > 0; r -= 2) g.fillStyle(0xffffff, 0.12 + (12 - r) * 0.07).fillCircle(12, 12, r);
       g.generateTexture("spark", 24, 24);
+      g.destroy();
+    }
+    if (!this.textures.exists("snow")) {
+      const g = this.make.graphics({}, false);
+      for (let r = 8; r > 0; r -= 1) g.fillStyle(0xffffff, 0.08 + (8 - r) * 0.11).fillCircle(8, 8, r);
+      g.generateTexture("snow", 16, 16);
       g.destroy();
     }
     if (!this.textures.exists("confetti")) {
@@ -184,15 +200,13 @@ export class ArenaScene extends Phaser.Scene {
     const bg = this.textures.createCanvas("bg", W, H)!;
     const ctx = bg.getContext();
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "#120a2e");
-    g.addColorStop(0.5, "#07071a");
-    g.addColorStop(1, "#0a1330");
+    const p = this.pal;
+    g.addColorStop(0, p.bgStops[0]);
+    g.addColorStop(0.5, p.bgStops[1]);
+    g.addColorStop(1, p.bgStops[2]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    for (const [x, y, rad, color] of [
-      [100, 150, 700, "rgba(139,92,246,0.22)"],
-      [1000, 1900, 800, "rgba(236,72,153,0.16)"],
-    ] as const) {
+    for (const [x, y, rad, color] of p.glows) {
       const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
       rg.addColorStop(0, color);
       rg.addColorStop(1, "rgba(0,0,0,0)");
@@ -201,19 +215,20 @@ export class ArenaScene extends Phaser.Scene {
     }
     // Piso da arena
     const floor = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R);
-    floor.addColorStop(0, "#1b1640");
-    floor.addColorStop(1, "#0d0b24");
+    floor.addColorStop(0, p.floor[0]);
+    floor.addColorStop(1, p.floor[1]);
     ctx.fillStyle = floor;
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(196,181,253,0.07)";
+    ctx.strokeStyle = p.floorLines;
     ctx.lineWidth = 2;
     for (let k = 1; k <= 4; k++) {
       ctx.beginPath();
       ctx.arc(cx, cy, (R * k) / 5, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (p.christmas) this.paintChristmasBackdrop(ctx);
     bg.refresh();
     this.add.image(0, 0, "bg").setOrigin(0).setDepth(0);
   }
@@ -260,7 +275,7 @@ export class ArenaScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: "34px",
         fontStyle: "800",
-        color: "#c4b5fd",
+        color: this.pal.title,
       })
       .setOrigin(0.5)
       .setLetterSpacing(6)
@@ -271,7 +286,7 @@ export class ArenaScene extends Phaser.Scene {
         fontSize: "168px",
         fontStyle: "900",
         color: "#ffffff",
-        stroke: "#6d28d9",
+        stroke: this.pal.stroke,
         strokeThickness: 12,
       })
       .setOrigin(0.5)
@@ -318,7 +333,7 @@ export class ArenaScene extends Phaser.Scene {
         fontStyle: "900",
         color: "#ffffff",
         align: "center",
-        stroke: "#4c1d95",
+        stroke: this.pal.strokeDark,
         strokeThickness: 16,
         wordWrap: { width: W - 120 },
         lineSpacing: 6,
@@ -336,7 +351,7 @@ export class ArenaScene extends Phaser.Scene {
         fontSize: "260px",
         fontStyle: "900",
         color: "#ffffff",
-        stroke: "#6d28d9",
+        stroke: this.pal.stroke,
         strokeThickness: 18,
       })
       .setOrigin(0.5)
@@ -349,6 +364,7 @@ export class ArenaScene extends Phaser.Scene {
         this.tweens.add({ targets: count, scale: 1, duration: 300, ease: "Back.easeOut" });
         this.sfx.play(k === 3 ? "go" : "beep");
         if (k === 3) {
+          this.sfx.startMusic();
           this.tweens.add({ targets: [title, dim], alpha: 0, duration: 400 });
           this.tweens.add({ targets: count, alpha: 0, scale: 1.4, duration: 500, delay: 250 });
           this.phase = this.sim.aliveCount <= 3 ? "finale" : "battle";
@@ -361,7 +377,7 @@ export class ArenaScene extends Phaser.Scene {
     this.phase = "finale";
     const W = WORLD.width;
     this.sfx.play("stinger", 1.2);
-    this.cameras.main.flash(250, 139, 92, 246);
+    this.cameras.main.flash(250, ...this.pal.flash);
     const banner = this.add
       .text(W / 2, WORLD.centerY - 40, "TOP 3!", {
         fontFamily: FONT,
@@ -387,6 +403,7 @@ export class ArenaScene extends Phaser.Scene {
     const outcome = this.sim.outcome();
     const winnerSlot = outcome.standings[0]!.slot;
     const sprite = this.sprites[winnerSlot];
+    this.sfx.stopMusic();
     this.sfx.play("pop", 1.3);
     this.cameras.main.flash(300, 250, 204, 21);
     this.aliveText.setText("1");
@@ -409,6 +426,7 @@ export class ArenaScene extends Phaser.Scene {
           handle: this.opts.handle,
         },
         this.sfx,
+        this.pal,
         () => {
           this.phase = "done";
           this.hooks.onFinished?.(outcome);
@@ -555,14 +573,25 @@ export class ArenaScene extends Phaser.Scene {
     const end = gap - half + Math.PI * 2;
     const danger = Math.min(1, Math.max(0, this.sim.pressure));
 
-    g.lineStyle(34, COLORS.violet, 0.12).beginPath().arc(cx, cy, R + 10, start, end).strokePath();
-    g.lineStyle(14, COLORS.violet, 0.9).beginPath().arc(cx, cy, R + 7, start, end).strokePath();
-    g.lineStyle(4, 0xe9d5ff, 1).beginPath().arc(cx, cy, R + 4, start, end).strokePath();
+    const p = this.pal;
+    g.lineStyle(34, p.wallGlow, 0.12).beginPath().arc(cx, cy, R + 10, start, end).strokePath();
+    if (p.christmas) {
+      // Bengala de Natal: listras vermelhas e brancas que giram junto com a abertura
+      g.lineStyle(14, 0xffffff, 1).beginPath().arc(cx, cy, R + 7, start, end).strokePath();
+      const stripe = 0.07;
+      for (let a = start; a < end; a += stripe * 2) {
+        g.lineStyle(14, p.wall, 1).beginPath().arc(cx, cy, R + 7, a, Math.min(end, a + stripe)).strokePath();
+      }
+      g.lineStyle(3, 0xfde68a, 0.9).beginPath().arc(cx, cy, R - 1, start, end).strokePath();
+    } else {
+      g.lineStyle(14, p.wall, 0.9).beginPath().arc(cx, cy, R + 7, start, end).strokePath();
+      g.lineStyle(4, p.wallInner, 1).beginPath().arc(cx, cy, R + 4, start, end).strokePath();
+    }
 
     // Abertura (perigo)
     g.lineStyle(6, COLORS.danger, 0.25 + 0.35 * danger).beginPath().arc(cx, cy, R + 7, start - half * 2, start).strokePath();
     for (const a of [start, end]) {
-      g.fillStyle(COLORS.danger, 1).fillCircle(cx + Math.cos(a) * (R + 7), cy + Math.sin(a) * (R + 7), 13);
+      g.fillStyle(p.gapCap, 1).fillCircle(cx + Math.cos(a) * (R + 7), cy + Math.sin(a) * (R + 7), 13);
       g.fillStyle(0xffffff, 0.9).fillCircle(cx + Math.cos(a) * (R + 7), cy + Math.sin(a) * (R + 7), 5);
     }
   }
@@ -574,10 +603,18 @@ export class ArenaScene extends Phaser.Scene {
       if (o.kind === "bumper") {
         const flash = Math.max(0, 1 - (now - (this.bumperFlash.get(idx) ?? -1e9)) / 220);
         const r = o.radius * (1 + 0.18 * flash);
-        g.fillStyle(COLORS.blue, 0.18 + 0.3 * flash).fillCircle(o.x, o.y, r + 16);
-        g.fillStyle(0x1e3a8a, 1).fillCircle(o.x, o.y, r);
-        g.lineStyle(6, 0x60a5fa, 1).strokeCircle(o.x, o.y, r - 3);
-        g.fillStyle(0xbfdbfe, 0.9).fillCircle(o.x, o.y, r * 0.35);
+        const b = this.pal.bumper;
+        g.fillStyle(b.glow, 0.18 + 0.3 * flash).fillCircle(o.x, o.y, r + 16);
+        g.fillStyle(b.fill, 1).fillCircle(o.x, o.y, r);
+        g.lineStyle(6, b.line, 1).strokeCircle(o.x, o.y, r - 3);
+        g.fillStyle(b.core, 0.9).fillCircle(o.x, o.y, r * 0.35);
+        if (this.pal.christmas) {
+          // Bola de árvore de Natal: brilho e o "gancho" dourado em cima
+          g.fillStyle(0xffffff, 0.45).fillCircle(o.x - r * 0.35, o.y - r * 0.35, r * 0.18);
+          g.fillStyle(0xfacc15, 1).fillRect(o.x - r * 0.22, o.y - r - 10, r * 0.44, 12);
+        }
+      } else if (o.kind === "spike" && this.pal.christmas) {
+        this.drawStar(g, o.x, o.y, o.radius, now);
       } else if (o.kind === "spike") {
         const pts: Phaser.Types.Math.Vector2Like[] = [];
         for (let k = 0; k < 16; k++) {
@@ -592,9 +629,19 @@ export class ArenaScene extends Phaser.Scene {
         const angle = lerpAngle(this.prevAngles[idx] ?? o.angle, o.angle, this.alpha);
         const dx = Math.cos(angle) * o.halfLength;
         const dy = Math.sin(angle) * o.halfLength;
-        g.lineStyle(o.radius * 2 + 14, COLORS.violet, 0.18).lineBetween(o.x - dx, o.y - dy, o.x + dx, o.y + dy);
-        g.lineStyle(o.radius * 2, 0xa78bfa, 1).lineBetween(o.x - dx, o.y - dy, o.x + dx, o.y + dy);
-        g.fillStyle(0xa78bfa, 1).fillCircle(o.x - dx, o.y - dy, o.radius).fillCircle(o.x + dx, o.y + dy, o.radius);
+        const sp = this.pal.spinner;
+        g.lineStyle(o.radius * 2 + 14, sp.glow, 0.18).lineBetween(o.x - dx, o.y - dy, o.x + dx, o.y + dy);
+        g.lineStyle(o.radius * 2, sp.bar, 1).lineBetween(o.x - dx, o.y - dy, o.x + dx, o.y + dy);
+        if (sp.stripe !== null) {
+          // Listras de bengala ao longo da barra
+          const n = Math.max(2, Math.round(o.halfLength / 14));
+          for (let k = 0; k < n; k++) {
+            const t0 = -1 + (2 * k) / n;
+            const t1 = t0 + 1 / n;
+            g.lineStyle(o.radius * 2, sp.stripe, 1).lineBetween(o.x + dx * t0, o.y + dy * t0, o.x + dx * t1, o.y + dy * t1);
+          }
+        }
+        g.fillStyle(sp.bar, 1).fillCircle(o.x - dx, o.y - dy, o.radius).fillCircle(o.x + dx, o.y + dy, o.radius);
         g.fillStyle(0xffffff, 1).fillCircle(o.x, o.y, o.radius * 0.9);
       }
     });
@@ -610,7 +657,9 @@ export class ArenaScene extends Phaser.Scene {
       const life = ev.endTick - ev.startTick;
       const left = Math.max(0, (ev.endTick - tick) / life);
       const grow = Math.min(1, (tick - ev.startTick) / 20);
-      if (ev.kind === "bomb") {
+      if (ev.kind === "bomb" && this.pal.christmas) {
+        this.drawOrnamentBomb(g, ev.x, ev.y, ev.radius, grow, left, now);
+      } else if (ev.kind === "bomb") {
         // Quanto menos tempo, mais rápido pisca
         const pulse = 0.5 + 0.5 * Math.sin(now * (0.012 + 0.03 * (1 - left)));
         g.fillStyle(COLORS.danger, (0.06 + 0.1 * pulse) * grow).fillCircle(ev.x, ev.y, ev.radius);
@@ -635,6 +684,8 @@ export class ArenaScene extends Phaser.Scene {
         }
         g.fillStyle(0x000000, 1).fillCircle(ev.x, ev.y, 26 * fade);
         g.lineStyle(3, COLORS.violetLight, fade).strokeCircle(ev.x, ev.y, 26 * fade);
+      } else if (ev.kind === "heart" && this.pal.christmas) {
+        this.drawGift(g, ev.x, ev.y, ev.radius * grow * Math.min(1, left * 8), now);
       } else if (ev.kind === "heart") {
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
         const s = ev.radius * grow * (1 + 0.12 * pulse) * Math.min(1, left * 8);
@@ -738,10 +789,19 @@ export class ArenaScene extends Phaser.Scene {
         this.showBanner(ev.kind);
         this.sparks.explode(16, ev.x, ev.y);
       } else if (ev.phase === "explode") {
-        this.burst.particleTint = 0xf97316;
-        this.burst.explode(70, ev.x, ev.y);
+        if (this.pal.christmas) {
+          // Bola de vidro estourando: cacos vermelhos, dourados e brancos
+          for (const [tint, n] of [[0xdc2626, 34], [0xfacc15, 22], [0xffffff, 18]] as const) {
+            this.burst.particleTint = tint;
+            this.burst.explode(n, ev.x, ev.y);
+          }
+        } else {
+          this.burst.particleTint = 0xf97316;
+          this.burst.explode(70, ev.x, ev.y);
+        }
         this.cameras.main.shake(260, 0.012);
-        this.cameras.main.flash(120, 255, 140, 60);
+        if (this.pal.christmas) this.cameras.main.flash(120, 255, 236, 200);
+        else this.cameras.main.flash(120, 255, 140, 60);
         this.sfx.play("boom", 1);
       } else if (ev.phase === "pickup" && ev.slot !== undefined) {
         const x = this.drawX(ev.slot);
@@ -766,11 +826,157 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private showBanner(kind: ArenaEventKind) {
-    const b = BANNERS[kind];
+    const b = (this.pal.christmas && CHRISTMAS_BANNERS[kind]) || BANNERS[kind];
     this.tweens.killTweensOf(this.banner);
     this.banner.setText(b.text).setColor(b.color).setFontSize(b.size).setAlpha(1).setScale(0.5);
     this.tweens.add({ targets: this.banner, scale: 1, duration: 280, ease: "Back.easeOut" });
     this.tweens.add({ targets: this.banner, alpha: 0, duration: 400, delay: 1300 });
     this.sfx.play(b.sound, 1);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Natal (só visual)
+  // ---------------------------------------------------------------------------
+
+  /** Neve caindo na tela toda (por cima da arena, por baixo dos textos). */
+  private createSnow() {
+    const { width: W, height: H } = WORLD;
+    this.add
+      .particles(0, -20, "snow", {
+        x: { min: -40, max: W + 40 },
+        speedY: { min: 70, max: 190 },
+        speedX: { min: -35, max: 35 },
+        scale: { min: 0.35, max: 1.15 },
+        alpha: { min: 0.35, max: 0.9 },
+        lifespan: (H + 80) / 0.07,
+        frequency: 40,
+        quantity: 1,
+        advance: 14000, // já começa com a tela cheia de neve
+      })
+      .setDepth(40);
+  }
+
+  /** Fundo: luzinhas de Natal no alto e montinhos de neve embaixo. */
+  private paintChristmasBackdrop(ctx: CanvasRenderingContext2D) {
+    const { width: W, height: H } = WORLD;
+    // Fio de luzinhas
+    ctx.strokeStyle = "rgba(20,83,45,0.9)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 10) {
+      const y = 30 + Math.sin((x / W) * Math.PI * 3) * 18;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    const bulbs = ["#ef4444", "#facc15", "#22c55e", "#60a5fa", "#f472b6"];
+    for (let k = 0; k < 18; k++) {
+      const x = 30 + k * ((W - 60) / 17);
+      const y = 30 + Math.sin((x / W) * Math.PI * 3) * 18 + 16;
+      const c = bulbs[k % bulbs.length]!;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 34);
+      glow.addColorStop(0, c + "aa");
+      glow.addColorStop(1, c + "00");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 34, y - 34, 68, 68);
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 8, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Neve acumulada no chão
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H - 46 - Math.sin(x / 70) * 14 - Math.sin(x / 23) * 6);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(186,230,253,0.35)";
+    ctx.fillRect(0, H - 22, W, 22);
+  }
+
+  /** Estrela de Natal girando (no lugar da roda de espinhos; mesmo tamanho de colisão). */
+  private drawStar(g: Phaser.GameObjects.Graphics, x: number, y: number, radius: number, now: number) {
+    const spin = now * 0.0015;
+    const outer = radius + 14;
+    const inner = radius * 0.55;
+    const pts: Phaser.Types.Math.Vector2Like[] = [];
+    for (let k = 0; k < 10; k++) {
+      const rad = k % 2 === 0 ? outer : inner;
+      const a = -Math.PI / 2 + (k / 10) * Math.PI * 2 + spin;
+      pts.push({ x: x + Math.cos(a) * rad, y: y + Math.sin(a) * rad });
+    }
+    const twinkle = 0.5 + 0.5 * Math.sin(now * 0.006 + x);
+    g.fillStyle(0xfacc15, 0.14 + 0.1 * twinkle).fillCircle(x, y, outer + 10);
+    g.fillStyle(0xb45309, 1).fillPoints(pts.map((p) => ({ x: p.x + 3, y: p.y + 4 })), true);
+    g.fillStyle(0xfacc15, 1).fillPoints(pts, true);
+    g.lineStyle(3, 0xfef3c7, 1).strokePoints(pts, true);
+    g.fillStyle(0xfef9c3, 1).fillCircle(x, y, inner * 0.55);
+  }
+
+  /** Bomba de Natal: bola de árvore vermelha com pavio saindo do gancho; racha conforme o tempo acaba. */
+  private drawOrnamentBomb(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    radius: number,
+    grow: number,
+    left: number,
+    now: number,
+  ) {
+    const pulse = 0.5 + 0.5 * Math.sin(now * (0.012 + 0.03 * (1 - left)));
+    g.fillStyle(0xef4444, (0.06 + 0.1 * pulse) * grow).fillCircle(x, y, radius);
+    g.lineStyle(3, 0xfacc15, 0.5 * grow).strokeCircle(x, y, radius);
+    const s = 32 * grow;
+    // brilho em volta, mais forte perto de estourar
+    g.fillStyle(0xfacc15, (0.12 + 0.25 * (1 - left)) * pulse).fillCircle(x, y, s * 1.5);
+    // bola
+    g.fillStyle(0x7f1d1d, 1).fillCircle(x + 3, y + 4, s);
+    g.fillStyle(0xdc2626, 1).fillCircle(x, y, s);
+    g.fillStyle(0xef4444, 1).fillCircle(x - s * 0.12, y - s * 0.12, s * 0.75);
+    // faixa dourada com bolinhas
+    g.lineStyle(5, 0xfacc15, 1).beginPath().arc(x, y + s * 0.05, s * 0.98, Math.PI * 0.08, Math.PI * 0.92).strokePath();
+    for (let k = 0; k < 3; k++) g.fillStyle(0xfef3c7, 1).fillCircle(x - s * 0.45 + k * s * 0.45, y + s * 0.62 + (k === 1 ? s * 0.08 : 0), 3.5);
+    g.fillStyle(0xffffff, 0.5).fillCircle(x - s * 0.4, y - s * 0.4, s * 0.22);
+    // rachaduras aparecem no último terço
+    if (left < 0.35) {
+      const a = Math.min(1, (0.35 - left) / 0.2);
+      g.lineStyle(2.5, 0xfff7ed, 0.85 * a)
+        .lineBetween(x - s * 0.1, y - s * 0.2, x + s * 0.25, y + s * 0.15)
+        .lineBetween(x + s * 0.25, y + s * 0.15, x + s * 0.15, y + s * 0.55)
+        .lineBetween(x + s * 0.25, y + s * 0.15, x + s * 0.6, y + s * 0.1)
+        .lineBetween(x - s * 0.1, y - s * 0.2, x - s * 0.45, y + s * 0.05);
+    }
+    // gancho dourado + pavio aceso
+    g.fillStyle(0xfacc15, 1).fillRect(x - s * 0.28, y - s - 9, s * 0.56, 12);
+    g.lineStyle(3, 0xfacc15, 1).strokeCircle(x, y - s - 14, 6);
+    g.lineStyle(4, 0xd6d3d1, 1).lineBetween(x + 4, y - s - 18, x + s * 0.45, y - s * 1.55);
+    g.fillStyle(0xfde68a, 0.6 + 0.4 * pulse).fillCircle(x + s * 0.48, y - s * 1.6, 6 + 4 * pulse);
+    g.fillStyle(0xffffff, 0.9).fillCircle(x + s * 0.48, y - s * 1.6, 2.5 + 2 * pulse);
+    // contagem: anel dourado
+    g.lineStyle(6, 0xfacc15, 1).beginPath().arc(x, y, s + 11, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).strokePath();
+  }
+
+  /** Presente (no lugar do coração): caixa verde com fita dourada. */
+  private drawGift(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, now: number) {
+    if (size <= 1) return;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+    const s = size * (1 + 0.1 * pulse);
+    const half = s * 1.2;
+    g.fillStyle(0xfacc15, 0.25).fillCircle(x, y, s * 2.3);
+    // caixa e tampa
+    g.fillStyle(0x15803d, 1).fillRect(x - half, y - half * 0.6, half * 2, half * 1.6);
+    g.fillStyle(0x16a34a, 1).fillRect(x - half * 1.12, y - half * 0.95, half * 2.24, half * 0.45);
+    // fita
+    g.fillStyle(0xfacc15, 1)
+      .fillRect(x - half * 0.16, y - half * 0.95, half * 0.32, half * 1.95)
+      .fillRect(x - half, y + half * 0.15, half * 2, half * 0.28);
+    // laço
+    g.fillStyle(0xfacc15, 1)
+      .fillEllipse(x - half * 0.38, y - half * 1.15, half * 0.75, half * 0.45)
+      .fillEllipse(x + half * 0.38, y - half * 1.15, half * 0.75, half * 0.45);
+    g.fillStyle(0xfde68a, 1).fillCircle(x, y - half * 1.1, half * 0.16);
+    g.fillStyle(0xffffff, 0.35).fillRect(x - half * 0.9, y - half * 0.5, half * 0.25, half * 0.5);
   }
 }

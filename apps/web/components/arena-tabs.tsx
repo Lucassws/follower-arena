@@ -22,7 +22,9 @@ export function ArenaTabs({ platform }: { platform: string }) {
       <nav aria-label="Seções da arena" className="flex min-w-max gap-1">
         {TABS.map((tab) => {
           const href = tab.slug ? `${base}/${tab.slug}` : base;
-          const active = tab.slug ? pathname.startsWith(href) : pathname === base;
+          const active = tab.slug
+            ? pathname.startsWith(href)
+            : pathname === base;
           return (
             <Link
               key={tab.slug}
@@ -30,7 +32,9 @@ export function ArenaTabs({ platform }: { platform: string }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "-mb-px border-b-2 px-3 py-2.5 text-sm transition",
-                active ? "border-violet-400 text-white" : "border-transparent text-ink-2 hover:text-ink",
+                active
+                  ? "border-violet-400 text-white"
+                  : "border-transparent text-ink-2 hover:text-ink",
               )}
             >
               {tab.label}
