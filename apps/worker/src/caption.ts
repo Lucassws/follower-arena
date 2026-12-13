@@ -37,6 +37,6 @@ export function buildCaption(c: CaptionInput): string {
     "",
     `Tem batalha nova todo dia${hour}! 🔥`,
     "",
-    "#followerarena #arena #batalha #desafio #seguidores #reels",
+    "#followerarena #arena #batalha #desafio #seguidores",
   ].join("\n");
 }

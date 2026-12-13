@@ -22,6 +22,7 @@ describe("legenda do post", () => {
     expect(text).toContain("Comente ARENA");
     expect(text).toContain("todo dia às 21h!");
     expect(text.length).toBeLessThan(2200); // limite do Instagram
+    expect(text.match(/#\w+/g)?.length).toBeLessThanOrEqual(5); // o Instagram só aceita 5 hashtags
   });
 
   it("funciona com menos de 3 no pódio e horário quebrado", () => {
