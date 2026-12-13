@@ -465,6 +465,26 @@ export type Database = {
           total: number;
         }[];
       };
+      track_page_view: {
+        Args: {
+          p_page: "ranking" | "day" | "history";
+          p_path: string;
+          p_visitor: string;
+          p_entry?: boolean;
+          p_source?: string | null;
+          p_device?: "mobile" | "desktop";
+          p_searched?: boolean;
+        };
+        Returns: undefined;
+      };
+      ranking_view_daily: {
+        Args: { p_days?: number; p_timezone?: string };
+        Returns: { day: string; views: number; visits: number; visitors: number; searches: number }[];
+      };
+      ranking_view_breakdown: {
+        Args: { p_days?: number; p_timezone?: string };
+        Returns: { dimension: "source" | "page" | "device" | "match"; key: string; views: number }[];
+      };
       public_arena_champions: {
         Args: { p_platform?: PlatformId; p_limit?: number };
         Returns: { username: string; avatar_path: string | null; wins: number; podiums: number; last_win: string | null }[];

@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * Páginas abertas ao público: webhook da Meta (protegido por assinatura), política de privacidade e
  * ranking (lê só as funções públicas do banco).
  */
-const PUBLIC_PATHS = ["/api/instagram/webhook", "/privacidade", "/ranking"];
+const PUBLIC_PATHS = ["/api/instagram/webhook", "/privacidade", "/ranking", "/api/ranking/view"];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;

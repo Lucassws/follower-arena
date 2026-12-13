@@ -304,6 +304,13 @@ funções `public_arena_matches`, `public_arena_match`, `public_arena_ranking` e
 causa e tempo. Quem foi excluído (pediu para sair) aparece como "Participante removido". O `proxy.ts` libera
 apenas `/ranking` e as páginas abaixo dele; o resto do painel continua exigindo login.
 
+**Métricas de acesso (painel → Acessos ao ranking):** visitantes por dia, visualizações, visitas (quem chegou de
+fora), buscas pelo @, de onde vieram (Instagram, direto, Google...), celular × computador e as partidas antigas
+mais abertas, em 7, 30 ou 90 dias. Cada página do ranking avisa `/api/ranking/view`; o servidor descarta robôs e
+prévias de link e grava em `page_views` só um código embaralhado (IP + navegador + data) que muda todo dia, sem
+cookie e sem IP. Só o servidor grava (`track_page_view`, service_role) e só o admin lê, resumido
+(`ranking_view_daily`, `ranking_view_breakdown`). Migration 13.
+
 ## Instagram
 
 Como funciona por dentro:
@@ -399,6 +406,7 @@ npm install
    10. `20261205000010_arena_v2.sql`
    11. `20261206000011_test_and_rerun.sql` (botões "partida de teste" e "partida do dia")
    12. `20261208000012_public_ranking.sql` (página pública `/ranking`)
+   13. `20261213000013_ranking_views.sql` (métricas de acesso ao ranking)
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 

@@ -56,6 +56,12 @@ export default function PrivacyPage() {
           armazenados em servidores seguros (Supabase), com acesso restrito à administração.
         </p>
 
+        <h2>Visitas à página do ranking</h2>
+        <p>
+          Contamos quantas pessoas abrem a página do ranking, sem cookies e sem guardar o endereço IP: cada visita vira um
+          código embaralhado que muda todo dia e não identifica ninguém. Usamos só para saber quantos acessos o ranking tem.
+        </p>
+
         <h2>Como sair e apagar seus dados</h2>
         <p>
           Mande <strong className="text-ink">SAIR</strong> no direct do perfil. Você sai das próximas partidas na hora e

@@ -127,7 +127,7 @@ O painel só pode ter **você** como usuário.
 
 ### 2.3 Criar as tabelas (rodar as "migrations")
 
-São 12 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
+São 13 arquivos com as instruções que montam o banco. Eles estão na pasta do projeto, em
 `supabase\migrations`. Rode **um por vez, nesta ordem**:
 
 1. `20261205000001_initial_schema.sql`
@@ -142,6 +142,7 @@ São 12 arquivos com as instruções que montam o banco. Eles estão na pasta do
 10. `20261205000010_arena_v2.sql` (Arena 2.0: vida, eventos e até 1 milhão de participantes)
 11. `20261206000011_test_and_rerun.sql` (botões "Rodar partida de teste" e "Rodar partida do dia")
 12. `20261208000012_public_ranking.sql` (página pública do ranking, Etapa 12)
+13. `20261213000013_ranking_views.sql` (quantas pessoas acessam o ranking, Etapa 12)
 
 > **Já tinha rodado as anteriores?** Rode só as que faltam, na ordem. Rodar de novo uma que já foi dá erro de
 > "already exists": não tem problema, é só pular para a próxima.
@@ -499,6 +500,11 @@ O que aparece lá:
   20.000), aparecem os 1.000 primeiros.
 - Quem pediu para sair da arena aparece como "Participante removido", sem @ e sem foto.
 - O painel continua exigindo login: a página pública não lê nada além disso.
+
+**Quantas pessoas acessam:** rode também a migration `20261213000013_ranking_views.sql`. No painel, o menu
+**Acessos ao ranking** mostra visitantes por dia, buscas pelo @, de onde vieram (Instagram, link direto...) e
+se usam celular ou computador. Não usa cookie nem guarda IP. Os números começam a contar depois que a migration
+for rodada e o código publicado.
 
 > Se a página mostrar "O ranking está indisponível agora", a migration 12 ainda não foi rodada.
 

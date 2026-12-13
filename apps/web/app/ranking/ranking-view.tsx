@@ -11,6 +11,7 @@ import {
   getPublicRanking,
 } from "@/lib/data/public-ranking";
 import { formatDate, nf } from "@/lib/format";
+import { TrackView } from "./track-view";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
 const CAUSE: Record<string, string> = { fell: "Caiu da arena", spike: "Estourou no espinho", knockout: "Nocauteado" };
@@ -56,6 +57,7 @@ export async function RankingView({ date, search, page }: { date: string | null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
+      <TrackView path={date ? dayLink(match.match_date) : "/ranking"} searched={!!search} page={page} />
       <div className="space-y-4 lg:col-span-2">
         <Card>
           <div className="flex items-center justify-between gap-2">

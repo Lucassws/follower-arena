@@ -1,7 +1,7 @@
 "use client";
 
 import { InstagramIcon } from "./icons";
-import { LayoutDashboard, ScrollText, Settings, Music2 } from "lucide-react";
+import { BarChart3, LayoutDashboard, ScrollText, Settings, Music2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui";
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/instagram", label: "Instagram", icon: InstagramIcon },
   { href: "/tiktok", label: "TikTok", icon: Music2, soon: true },
   { href: "/instagram/configuracoes", label: "Configurações", icon: Settings, match: "/configuracoes" },
+  { href: "/acessos", label: "Acessos ao ranking", icon: BarChart3 },
   { href: "/logs", label: "Logs", icon: ScrollText },
 ] as const;
 
