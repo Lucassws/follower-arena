@@ -424,6 +424,7 @@ npm install
    12. `20261208000012_public_ranking.sql` (página pública `/ranking`)
    13. `20261213000013_ranking_views.sql` (métricas de acesso ao ranking)
    14. `20261214000014_visual_theme.sql` (tema visual: Natal)
+   15. `20261214000015_visual_theme_grant.sql` (libera salvar o tema pelo painel)
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 

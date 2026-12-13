@@ -5,6 +5,7 @@
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { arenaSettingsSchema } from "@follower-arena/shared";
 import { createTestDb } from "./pglite";
 
 let db: PGlite;
@@ -50,5 +51,19 @@ describe("permissões do service_role", () => {
       );
       expect(rows[0]!.ok).toBe(false);
     }
+  });
+});
+
+describe("permissões do painel", () => {
+  it("o usuário logado pode alterar todos os campos da tela de Configurações", async () => {
+    const missing: string[] = [];
+    for (const col of Object.keys(arenaSettingsSchema.shape)) {
+      const { rows } = await db.query<{ ok: boolean }>(
+        "select has_column_privilege('authenticated', 'public.application_settings', $1, 'UPDATE') ok",
+        [col],
+      );
+      if (!rows[0]!.ok) missing.push(col);
+    }
+    expect(missing).toEqual([]);
   });
 });

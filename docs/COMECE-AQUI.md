@@ -144,6 +144,7 @@ São 13 arquivos com as instruções que montam o banco. Eles estão na pasta do
 12. `20261208000012_public_ranking.sql` (página pública do ranking, Etapa 12)
 13. `20261213000013_ranking_views.sql` (quantas pessoas acessam o ranking, Etapa 12)
 14. `20261214000014_visual_theme.sql` (tema de Natal: vídeo, ranking e painel)
+15. `20261214000015_visual_theme_grant.sql` (permite salvar o tema pelo painel)
 
 > **Já tinha rodado as anteriores?** Rode só as que faltam, na ordem. Rodar de novo uma que já foi dá erro de
 > "already exists": não tem problema, é só pular para a próxima.
@@ -507,7 +508,7 @@ O que aparece lá:
 se usam celular ou computador. Não usa cookie nem guarda IP. Os números começam a contar depois que a migration
 for rodada e o código publicado.
 
-**Tema visual:** rode a migration `20261214000014_visual_theme.sql`. Em **Configurações → Jogo → Tema visual**
+**Tema visual:** rode as migrations `20261214000014_visual_theme.sql` e `20261214000015_visual_theme_grant.sql`. Em **Configurações → Jogo → Tema visual**
 há só duas opções, e elas valem para **tudo** (vídeo, som, página do ranking e painel):
 
 - **Normal** (padrão): tudo como sempre foi.
