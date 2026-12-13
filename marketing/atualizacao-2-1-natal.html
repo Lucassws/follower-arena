@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color: #fff5f5;
+    background:
+      radial-gradient(900px 600px at 85% -5%, rgba(239, 68, 68, .50), transparent 60%),
+      radial-gradient(700px 520px at -10% 105%, rgba(34, 197, 94, .28), transparent 60%),
+      radial-gradient(600px 400px at 50% 55%, rgba(250, 204, 21, .06), transparent 60%),
+      #1a0609;
+    position: relative;
+  }
+  /* neve ao fundo */
+  .snow { position: absolute; inset: 0; pointer-events: none; }
+  /* luzinhas no topo */
+  .lights { position: absolute; left: 0; top: 0; }
+
+  .wrap { position: absolute; inset: 70px 72px 56px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 700; letter-spacing: .5px; }
+  .brand .dot { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #f87171; display: grid; place-items: center; position: relative; }
+  .brand .dot i { width: 14px; height: 14px; border-radius: 50%; background: #facc15; }
+  .brand .dot svg { position: absolute; left: 12px; top: -20px; }
+  .brand b { color: #fca5a5; font-weight: 700; }
+  .brand .handle { margin-left: auto; font-size: 26px; font-weight: 600; color: #fecaca; opacity: .95; }
+
+  .hero { display: flex; align-items: center; gap: 16px; margin-top: 28px; }
+  .hero-text { flex: 1; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px;
+    background: rgba(248,113,113,.16); border: 1.5px solid rgba(248,113,113,.5);
+    font-size: 22px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fee2e2;
+  }
+  .tag i { width: 10px; height: 10px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 12px #4ade80; }
+  h1 { margin-top: 18px; font-size: 100px; line-height: .95; font-weight: 800; letter-spacing: -3px; }
+  h1 span { background: linear-gradient(90deg, #f87171, #facc15); -webkit-background-clip: text; color: transparent; }
+  .sub { margin-top: 6px; font-size: 44px; font-weight: 800; letter-spacing: -1px; color: #fde68a; }
+  .lead { margin-top: 16px; font-size: 30px; line-height: 1.3; color: #f3d9d9; font-weight: 500; }
+  .lead strong { color: #fff; }
+  svg.arena { flex: none; }
+
+  h2 { font-size: 24px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fca5a5; margin: 34px 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card {
+    background: rgba(255,255,255,.06); border: 1.5px solid rgba(248,113,113,.38);
+    border-radius: 26px; padding: 32px 26px 34px; display: flex; gap: 20px; align-items: flex-start;
+  }
+  .card svg { flex: none; }
+  .card h3 { font-size: 31px; font-weight: 800; line-height: 1.1; }
+  .card p { margin-top: 8px; font-size: 22.5px; line-height: 1.3; color: #f0d4d4; }
+  .card p strong { color: #fff; }
+
+  .new {
+    margin-top: 26px; border-radius: 26px; padding: 30px 28px;
+    background: rgba(34, 197, 94, .10); border: 1.5px solid rgba(74, 222, 128, .45);
+    display: flex; align-items: center; gap: 20px;
+  }
+  .new .badge {
+    flex: none; padding: 6px 14px; border-radius: 10px; background: #4ade80; color: #052e16;
+    font-size: 20px; font-weight: 900; letter-spacing: 2px;
+  }
+  .new .t { font-size: 27px; font-weight: 700; line-height: 1.25; }
+  .new .t span { display: block; font-size: 22px; font-weight: 500; color: #c6f6d5; margin-top: 2px; }
+  .new .ico { margin-left: auto; font-size: 46px; }
+
+  .kw { display: inline-block; padding: 0 12px; border-radius: 10px; background: #fff; color: #7f1d1d; font-weight: 900; letter-spacing: 1px; }
+  .cta {
+    margin-top: auto; border-radius: 30px; padding: 26px 36px;
+    background: linear-gradient(90deg, #b91c1c, #dc2626 45%, #d97706);
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 20px 60px rgba(220, 38, 38, .35);
+    position: relative; overflow: hidden;
+  }
+  .cta::before {
+    /* listras de bengala sutis */
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 18px, transparent 18px 36px);
+  }
+  .cta > * { position: relative; }
+  .cta .big { font-size: 42px; font-weight: 800; letter-spacing: -.5px; }
+  .cta .big .kw { font-size: 40px; }
+  .cta .small { font-size: 22px; color: #fff1e6; margin-top: 4px; font-weight: 500; }
+  .cta .arrow { font-size: 60px; line-height: 1; }
+</style>
+</head>
+<body>
+
+<!-- neve -->
+<svg class="snow" width="1080" height="1350" viewBox="0 0 1080 1350">
+  <g fill="#fff">
+    <circle cx="40" cy="160" r="3" opacity=".7"/><circle cx="210" cy="120" r="2" opacity=".5"/>
+    <circle cx="520" cy="90" r="2.5" opacity=".6"/><circle cx="690" cy="150" r="2" opacity=".5"/>
+    <circle cx="1040" cy="260" r="3" opacity=".7"/><circle cx="1010" cy="520" r="2" opacity=".5"/>
+    <circle cx="30" cy="520" r="2.5" opacity=".6"/><circle cx="60" cy="760" r="2" opacity=".5"/>
+    <circle cx="1050" cy="780" r="2.5" opacity=".6"/><circle cx="25" cy="1000" r="3" opacity=".6"/>
+    <circle cx="1055" cy="1030" r="2" opacity=".5"/><circle cx="540" cy="1105" r="2" opacity=".4"/>
+    <circle cx="300" cy="470" r="2" opacity=".4"/><circle cx="640" cy="470" r="2.5" opacity=".45"/>
+    <circle cx="140" cy="1320" r="2.5" opacity=".6"/><circle cx="930" cy="1325" r="2" opacity=".5"/>
+    <circle cx="460" cy="40" r="2" opacity=".5"/><circle cx="860" cy="40" r="2.5" opacity=".6"/>
+    <circle cx="380" cy="220" r="1.8" opacity=".4"/><circle cx="980" cy="660" r="1.8" opacity=".4"/>
+  </g>
+</svg>
+
+<!-- luzinhas -->
+<svg class="lights" width="1080" height="70" viewBox="0 0 1080 70">
+  <path d="M0 18 Q 90 46 180 18 T 360 18 T 540 18 T 720 18 T 900 18 T 1080 18" fill="none" stroke="#14532d" stroke-width="3"/>
+  <g>
+    <circle cx="45" cy="44" r="9" fill="#ef4444"/><circle cx="135" cy="44" r="9" fill="#facc15"/>
+    <circle cx="225" cy="44" r="9" fill="#22c55e"/><circle cx="315" cy="44" r="9" fill="#60a5fa"/>
+    <circle cx="405" cy="44" r="9" fill="#f472b6"/><circle cx="495" cy="44" r="9" fill="#ef4444"/>
+    <circle cx="585" cy="44" r="9" fill="#facc15"/><circle cx="675" cy="44" r="9" fill="#22c55e"/>
+    <circle cx="765" cy="44" r="9" fill="#60a5fa"/><circle cx="855" cy="44" r="9" fill="#f472b6"/>
+    <circle cx="945" cy="44" r="9" fill="#ef4444"/><circle cx="1035" cy="44" r="9" fill="#facc15"/>
+  </g>
+  <g fill="#fff" opacity=".35">
+    <circle cx="42" cy="41" r="3"/><circle cx="132" cy="41" r="3"/><circle cx="222" cy="41" r="3"/><circle cx="312" cy="41" r="3"/>
+    <circle cx="402" cy="41" r="3"/><circle cx="492" cy="41" r="3"/><circle cx="582" cy="41" r="3"/><circle cx="672" cy="41" r="3"/>
+    <circle cx="762" cy="41" r="3"/><circle cx="852" cy="41" r="3"/><circle cx="942" cy="41" r="3"/><circle cx="1032" cy="41" r="3"/>
+  </g>
+</svg>
+
+<div class="wrap">
+  <div class="brand">
+    <div class="dot"><i></i>
+      <svg width="34" height="26" viewBox="0 0 100 80">
+        <path d="M6 62 C10 26 40 6 70 18 C80 22 90 34 94 46 C84 38 74 38 70 42 L72 62 Z" fill="#dc2626"/>
+        <circle cx="94" cy="47" r="10" fill="#fff"/>
+        <rect x="0" y="56" width="80" height="18" rx="9" fill="#fff"/>
+      </svg>
+    </div>
+    <div>Follower <b>Arena</b></div>
+    <div class="handle">@follower.arena1</div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-text">
+      <div class="tag"><i></i>Atualização</div>
+      <h1>Arena <span>2.1</span></h1>
+      <div class="sub">Edição de Natal 🎄</div>
+      <p class="lead">A arena entrou no clima: <strong>neve</strong>, <strong>presentes</strong> e um <strong>gorro</strong> esperando o campeão.</p>
+    </div>
+
+    <!-- Arena de Natal ilustrada -->
+    <svg class="arena" width="350" height="350" viewBox="0 0 340 340">
+      <defs>
+        <radialGradient id="floor" cx="50%" cy="45%" r="60%">
+          <stop offset="0" stop-color="#5a1420"/><stop offset="1" stop-color="#22070c"/>
+        </radialGradient>
+        <radialGradient id="gold" cx="35%" cy="30%"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
+        <radialGradient id="b2" cx="35%" cy="30%"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#2563eb"/></radialGradient>
+        <radialGradient id="b3" cx="35%" cy="30%"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#16a34a"/></radialGradient>
+        <radialGradient id="orn" cx="35%" cy="30%"><stop offset="0" stop-color="#fca5a5"/><stop offset="1" stop-color="#b91c1c"/></radialGradient>
+        <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <symbol id="star" viewBox="-10 -10 20 20">
+          <polygon points="0,-10 2.6,-3.4 9.5,-3.1 4.1,1.3 5.9,8.1 0,4.2 -5.9,8.1 -4.1,1.3 -9.5,-3.1 -2.6,-3.4" fill="#facc15" stroke="#fef3c7" stroke-width="1.2" stroke-linejoin="round"/>
+        </symbol>
+        <mask id="wall">
+          <circle cx="170" cy="170" r="156" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="870 110" stroke-linecap="round" transform="rotate(-50 170 170)"/>
+        </mask>
+      </defs>
+      <circle cx="170" cy="170" r="156" fill="url(#floor)"/>
+      <!-- parede de bengala com abertura -->
+      <circle cx="170" cy="170" r="156" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="870 110" stroke-linecap="round" transform="rotate(-50 170 170)"/>
+      <circle cx="170" cy="170" r="156" fill="none" stroke="#dc2626" stroke-width="12" stroke-dasharray="14 14" mask="url(#wall)"/>
+
+      <!-- neve dentro da arena -->
+      <g fill="#fff" opacity=".7">
+        <circle cx="70" cy="150" r="2"/><circle cx="120" cy="60" r="1.8"/><circle cx="250" cy="60" r="2"/>
+        <circle cx="290" cy="170" r="1.6"/><circle cx="110" cy="290" r="2"/><circle cx="215" cy="300" r="1.8"/>
+        <circle cx="60" cy="210" r="1.5"/><circle cx="200" cy="40" r="1.5"/>
+      </g>
+
+      <!-- estrelas (obstáculos) -->
+      <use href="#star" x="54" y="72" width="34" height="34"/>
+      <use href="#star" x="268" y="210" width="30" height="30"/>
+
+      <!-- presente -->
+      <g transform="translate(86 232)">
+        <circle r="30" fill="#facc15" opacity=".18"/>
+        <rect x="-17" y="-10" width="34" height="27" rx="3" fill="#15803d"/>
+        <rect x="-20" y="-17" width="40" height="9" rx="2" fill="#16a34a"/>
+        <rect x="-3" y="-17" width="6" height="34" fill="#facc15"/>
+        <rect x="-17" y="2" width="34" height="5" fill="#facc15"/>
+        <ellipse cx="-7" cy="-21" rx="7" ry="4.5" fill="#facc15"/><ellipse cx="7" cy="-21" rx="7" ry="4.5" fill="#facc15"/>
+        <circle cy="-20" r="3" fill="#fde68a"/>
+      </g>
+
+      <!-- bola-bomba -->
+      <g transform="translate(250 100)">
+        <circle r="34" fill="#facc15" opacity=".15"/>
+        <circle r="21" fill="url(#orn)"/>
+        <path d="M-19 5 A20 20 0 0 0 19 5" fill="none" stroke="#facc15" stroke-width="3.5"/>
+        <path d="M-3 -6 L5 2 L2 10 M5 2 L12 0" fill="none" stroke="#fff7ed" stroke-width="1.8" opacity=".9"/>
+        <rect x="-7" y="-27" width="14" height="7" rx="1.5" fill="#facc15"/>
+        <path d="M4 -26 q8 -12 18 -8" fill="none" stroke="#d6d3d1" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="23" cy="-34" r="6" fill="#fde047"/><circle cx="23" cy="-34" r="2.5" fill="#fff"/>
+      </g>
+
+      <!-- adversárias -->
+      <g font-family="Segoe UI, sans-serif" font-weight="800" fill="#fff" text-anchor="middle">
+        <circle cx="162" cy="282" r="20" fill="url(#b3)"/>
+        <circle cx="162" cy="282" r="25" fill="none" stroke="#3f1d22" stroke-width="4.5"/>
+        <circle cx="162" cy="282" r="25" fill="none" stroke="#ef4444" stroke-width="4.5" stroke-dasharray="30 157" transform="rotate(-90 162 282)" stroke-linecap="round"/>
+        <text x="162" y="290" font-size="19">J</text>
+        <circle cx="262" cy="262" r="1" fill="none"/>
+      </g>
+
+      <!-- campeã com gorro -->
+      <g filter="url(#glow)">
+        <circle cx="168" cy="178" r="44" fill="url(#gold)" stroke="#fff" stroke-width="4"/>
+      </g>
+      <ellipse cx="154" cy="162" rx="12" ry="7" fill="#fff" opacity=".45" transform="rotate(-30 154 162)"/>
+      <text x="168" y="194" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="900" font-size="42" fill="#7c2d12">V</text>
+      <g transform="translate(122 92) rotate(-10 50 40)">
+        <path d="M6 62 C10 26 40 6 70 18 C80 22 90 34 94 46 C84 38 74 38 70 42 L72 62 Z" fill="#dc2626"/>
+        <path d="M48 58 C56 40 66 30 94 46 C80 40 72 44 70 50 L70 60 Z" fill="#b91c1c"/>
+        <circle cx="94" cy="47" r="9" fill="#fff"/>
+        <rect x="0" y="56" width="80" height="16" rx="8" fill="#fff"/>
+        <rect x="0" y="65" width="80" height="7" rx="3.5" fill="#e5e7eb"/>
+      </g>
+    </svg>
+  </div>
+
+  <h2>O que tem de novo</h2>
+  <div class="grid">
+    <div class="card">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <circle cx="32" cy="40" r="18" fill="#f59e0b"/>
+        <g transform="translate(6 2) scale(.52)">
+          <path d="M6 62 C10 26 40 6 70 18 C80 22 90 34 94 46 C84 38 74 38 70 42 L72 62 Z" fill="#dc2626"/>
+          <circle cx="94" cy="47" r="10" fill="#fff"/>
+          <rect x="0" y="56" width="80" height="18" rx="9" fill="#fff"/>
+        </g>
+      </svg>
+      <div>
+        <h3>Gorro no campeão</h3>
+        <p>Quem vencer sobe no pódio de <strong>gorro de Papai Noel</strong>. 🎅</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <rect x="12" y="26" width="40" height="30" rx="4" fill="#15803d"/>
+        <rect x="8" y="18" width="48" height="11" rx="3" fill="#16a34a"/>
+        <rect x="29" y="18" width="6" height="38" fill="#facc15"/>
+        <rect x="12" y="38" width="40" height="5" fill="#facc15"/>
+        <ellipse cx="24" cy="13" rx="9" ry="6" fill="#facc15"/><ellipse cx="40" cy="13" rx="9" ry="6" fill="#facc15"/>
+        <circle cx="32" cy="14" r="4" fill="#fde68a"/>
+      </svg>
+      <div>
+        <h3>Presente de vida</h3>
+        <p>O coração virou <strong>presente</strong>: pegou, <strong>recupera vida</strong>. 🎁</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <rect x="25" y="6" width="14" height="7" rx="1.5" fill="#facc15"/>
+        <circle cx="32" cy="36" r="22" fill="#dc2626"/>
+        <path d="M11 41 A22 22 0 0 0 53 41" fill="none" stroke="#facc15" stroke-width="4"/>
+        <path d="M26 26 L35 34 L31 44 M35 34 L44 32" fill="none" stroke="#fff7ed" stroke-width="2.2"/>
+        <circle cx="24" cy="28" r="5" fill="#fff" opacity=".4"/>
+      </svg>
+      <div>
+        <h3>Bola-bomba</h3>
+        <p>A bomba é uma <strong>bola de árvore</strong> que racha e <strong>estoura</strong>. 💥</p>
+      </div>
+    </div>
+    <div class="card">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <polygon transform="translate(32 32) scale(2.6)" points="0,-10 2.6,-3.4 9.5,-3.1 4.1,1.3 5.9,8.1 0,4.2 -5.9,8.1 -4.1,1.3 -9.5,-3.1 -2.6,-3.4" fill="#facc15" stroke="#fef3c7" stroke-width=".6" stroke-linejoin="round"/>
+        <circle cx="32" cy="32" r="5" fill="#fef9c3"/>
+      </svg>
+      <div>
+        <h3>Estrelas e sinos</h3>
+        <p>Espinhos viraram <strong>estrelas</strong> e a batalha toca <strong>Jingle Bells</strong>. 🔔</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="new">
+    <div class="badge">RANKING</div>
+    <div class="t">O ranking online também ficou natalino
+      <span>Neve, cores de Natal e gorro no campeão · link na bio</span>
+    </div>
+    <div class="ico">❄️</div>
+  </div>
+
+  <div class="cta">
+    <div>
+      <div class="big">Comente <span class="kw">ARENA</span> e entre na luta</div>
+      <div class="small">Quem vai ganhar o gorro hoje às 21h? 🎄</div>
+    </div>
+    <div class="arrow">👇</div>
+  </div>
+</div>
+</body>
+</html>
