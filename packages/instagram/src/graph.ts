@@ -37,6 +37,11 @@ export class InstagramApiError extends Error {
   get isAuthError() {
     return this.code === 190 || this.status === 401;
   }
+
+  /** A Meta não entrega o perfil dessa pessoa (#9010 "No matching Instagram user"), mesmo ela tendo mandado mensagem. */
+  get isProfileUnavailable() {
+    return this.code === 9010;
+  }
 }
 
 async function call<T>(url: string, init: RequestInit = {}): Promise<T> {

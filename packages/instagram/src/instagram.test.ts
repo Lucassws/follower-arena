@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { type ArenaTexts, type EntryStore, handleEvent, LEFT_TEXT, type StoredEvent } from "./flow";
-import type { InstagramApi, UserProfile } from "./graph";
+import { InstagramApiError, type InstagramApi, type UserProfile } from "./graph";
 import { hasKeyword, isLeaveCommand } from "./keyword";
 import { parseWebhook, verifySignature } from "./webhook";
 
@@ -81,7 +81,7 @@ const TEXTS: ArenaTexts = {
   notFollowingText: "Siga @{perfil} e responda de novo",
 };
 
-function setup(opts: { action?: string; intent?: string; profile?: Partial<UserProfile>; confirm?: string; leave?: string | null } = {}) {
+function setup(opts: { action?: string; intent?: string; profile?: Partial<UserProfile>; confirm?: string; leave?: string | null; commentUsername?: string | null } = {}) {
   const sent: string[] = [];
   const calls: string[] = [];
   const api: InstagramApi = {
@@ -101,10 +101,11 @@ function setup(opts: { action?: string; intent?: string; profile?: Partial<UserP
     markDm: async (_id, ok) => void calls.push(`markDm:${ok}`),
     messageIntent: async () => (opts.intent ?? "entry") as never,
     confirmEntry: async (a) => {
-      calls.push(`confirm:${a.p_follows}:${a.p_avatar_path ?? "-"}`);
+      calls.push(`confirm:${a.p_username}:${a.p_follows}:${a.p_avatar_path ?? "-"}`);
       return { result: (opts.confirm ?? (a.p_follows ? "confirmed" : "not_following")) as never, follower_id: "F1", old_avatar_path: null };
     },
     leave: async () => opts.leave ?? null,
+    commentUsername: async () => (opts.commentUsername === undefined ? "rf.rafaxz" : opts.commentUsername),
     saveAvatar: async (id) => `instagram/${id}.jpg`,
     removeAvatar: async (p) => void calls.push(`remove:${p}`),
     log: async () => {},
@@ -146,14 +147,14 @@ describe("fluxo de inscrição", () => {
   it("resposta no direct seguindo → foto salva, confirmado, mensagem com o horário", async () => {
     const s = setup();
     expect(await handleEvent(messageEv(), s.store, s.api)).toBe("done");
-    expect(s.calls).toEqual(["confirm:true:instagram/U1.jpg"]);
+    expect(s.calls).toEqual(["confirm:ana:true:instagram/U1.jpg"]);
     expect(s.sent).toEqual(["dm:U1:Confirmado! Partida às 20:00"]);
   });
 
   it("resposta sem seguir → pede para seguir; não guarda foto", async () => {
     const s = setup({ profile: { followsUs: false } });
     await handleEvent(messageEv(), s.store, s.api);
-    expect(s.calls).toEqual(["confirm:false:-"]);
+    expect(s.calls).toEqual(["confirm:ana:false:-"]);
     expect(s.sent).toEqual(["dm:U1:Siga @meuperfil e responda de novo"]);
   });
 
@@ -174,5 +175,31 @@ describe("fluxo de inscrição", () => {
     expect(await handleEvent(messageEv(), s.store, s.api)).toBe("ignored");
     expect(s.calls).toContain("remove:instagram/U1.jpg");
     expect(s.sent).toEqual([]);
+  });
+  it("Meta não entrega o perfil (#9010) → entra com o @ do comentário, sem foto", async () => {
+    const s = setup();
+    s.api.getProfile = async () => {
+      throw new InstagramApiError("(#9010) No matching Instagram user", 400, 9010);
+    };
+    expect(await handleEvent(messageEv("Sim"), s.store, s.api)).toBe("done");
+    expect(s.calls).toEqual(["confirm:rf.rafaxz:true:-"]);
+    expect(s.sent).toEqual(["dm:U1:Confirmado! Partida às 20:00"]);
+  });
+
+  it("#9010 sem comentário guardado → não trava nem tenta de novo", async () => {
+    const s = setup({ commentUsername: null });
+    s.api.getProfile = async () => {
+      throw new InstagramApiError("(#9010) No matching Instagram user", 400, 9010);
+    };
+    expect(await handleEvent(messageEv("ARENA"), s.store, s.api)).toBe("ignored");
+    expect(s.sent).toEqual([]);
+  });
+
+  it("outro erro ao ler o perfil → lança (vai tentar de novo)", async () => {
+    const s = setup();
+    s.api.getProfile = async () => {
+      throw new InstagramApiError("fora do ar", 500, 2);
+    };
+    await expect(handleEvent(messageEv("Sim"), s.store, s.api)).rejects.toThrow("fora do ar");
   });
 });

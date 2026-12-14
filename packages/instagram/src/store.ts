@@ -71,6 +71,18 @@ export function supabaseStore(db: ServiceClient): EntryStore {
       if (error) throw new Error(`Sair da arena: ${error.message}`);
       return data;
     },
+    async commentUsername(accountId, userId) {
+      const { data, error } = await db
+        .from("entry_requests")
+        .select("username")
+        .eq("social_account_id", accountId)
+        .eq("platform_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(`Ler comentário: ${error.message}`);
+      return data?.username || null;
+    },
     async saveAvatar(platformUserId, url) {
       const { bytes, contentType } = await downloadAvatar(url);
       const safeId = platformUserId.replace(/[^\w-]/g, "");

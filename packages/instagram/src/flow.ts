@@ -4,7 +4,7 @@
  */
 import { renderTemplate } from "@follower-arena/shared";
 import type { Database } from "@follower-arena/database";
-import type { InstagramApi } from "./graph";
+import { InstagramApiError, type InstagramApi, type UserProfile } from "./graph";
 import { hasKeyword, isLeaveCommand } from "./keyword";
 
 type Fn<K extends keyof Database["public"]["Functions"]> = Database["public"]["Functions"][K];
@@ -30,6 +30,8 @@ export interface EntryStore {
   messageIntent(accountId: string, userId: string, hasKeyword: boolean): Promise<Fn<"ig_message_intent">["Returns"]>;
   confirmEntry(args: Fn<"ig_confirm_entry">["Args"]): Promise<Row<"ig_confirm_entry">>;
   leave(accountId: string, userId: string): Promise<string | null>;
+  /** @ do último comentário dessa pessoa com a palavra-chave (plano B quando a Meta não entrega o perfil). */
+  commentUsername(accountId: string, userId: string): Promise<string | null>;
   /** Baixa a foto (URL temporária da Meta) e guarda no bucket "avatars". Devolve o caminho. */
   saveAvatar(platformUserId: string, url: string): Promise<string>;
   removeAvatar(path: string): Promise<void>;
@@ -97,7 +99,23 @@ export async function handleEvent(ev: StoredEvent, store: EntryStore, api: Insta
   }
 
   // Inscrição: dados oficiais (só disponíveis porque a pessoa mandou mensagem)
-  const profile = await api.getProfile(ev.sender_id);
+  let profile: UserProfile;
+  try {
+    profile = await api.getProfile(ev.sender_id);
+  } catch (err) {
+    if (!(err instanceof InstagramApiError && err.isProfileUnavailable)) throw err;
+    // Algumas contas a Meta nunca entrega (#9010). Tentar de novo não adianta: entra com o @ do
+    // comentário, sem foto (bolinha com a inicial). Não dá para conferir se segue, então confia.
+    const username = await store.commentUsername(accountId, ev.sender_id);
+    if (!username) {
+      await store.log("warn", "Uma pessoa respondeu no direct, mas a Meta não entregou o perfil dela e não há comentário com o @", accountId, {
+        sender_id: ev.sender_id,
+      });
+      return "ignored";
+    }
+    await store.log("warn", `A Meta não entregou o perfil de @${username}; entrando com o @ do comentário, sem foto`, accountId);
+    profile = { username, name: null, profilePic: null, followsUs: true };
+  }
   let avatarPath: string | undefined;
   if (profile.followsUs && profile.profilePic) {
     try {
