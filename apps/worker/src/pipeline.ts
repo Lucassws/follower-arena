@@ -283,6 +283,7 @@ export async function renderMatch(
 
   const outFile = join(tmpdir(), `arena-${matchId}.mp4`);
   try {
+    const tRender = performance.now();
     const participants = await loadParticipants(db, match);
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
     const s = readMatchSettings(match.settings_snapshot);
@@ -316,11 +317,21 @@ export async function renderMatch(
       throw new Error("O vídeo chegou a um resultado diferente do gravado no banco: vídeo descartado");
     }
 
+    const renderMs = Math.round(performance.now() - tRender);
     await db.from("render_jobs").update({ status: "uploading" }).eq("id", job.id);
     const path = videoPath(account.platform, match.match_date, matchId);
+    const tUpload = performance.now();
     check(
       await db.storage.from(VIDEOS_BUCKET).upload(path, await readFile(outFile), { contentType: "video/mp4", upsert: true }),
       "Erro ao enviar o vídeo",
+    );
+    const uploadMs = Math.round(performance.now() - tUpload);
+    const t = result.timings;
+    const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+    // Onde o tempo foi: se a partida demorar, mostra se foi o navegador, o FFmpeg ou a internet
+    console.log(
+      `  [tempos] gerar ${sec(renderMs)} (fotos ${sec(t.photosMs)}, abrir jogo ${sec(t.setupMs)}, quadros ${sec(t.framesMs)}, ` +
+        `som ${sec(t.audioMs + t.muxMs)}) · enviar ${sec(uploadMs)} (${((result.bytes * 8) / 1e6 / Math.max(uploadMs / 1000, 0.001)).toFixed(1)} Mbit/s)`,
     );
     const now = new Date().toISOString();
     await db
@@ -332,6 +343,7 @@ export async function renderMatch(
       path,
       photos: result.photosLoaded,
       attempt,
+      timings: { ...result.timings, renderMs, uploadMs },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

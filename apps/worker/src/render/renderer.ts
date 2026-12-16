@@ -3,12 +3,14 @@
  * (sem depender da velocidade da máquina), manda cada quadro para o FFmpeg e, no fim,
  * monta a trilha sonora com o mesmo relógio dos quadros.
  */
+import { execFile } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PHOTO_LIMIT, survivorsAt, type EngineParticipant, type MatchOutcome } from "@follower-arena/game-engine";
-import puppeteer from "puppeteer-core";
+import puppeteer, { type Browser } from "puppeteer-core";
 import { GAME_DIST_DIR } from "../config";
 import { muxAudio, startVideoEncoder } from "./ffmpeg";
 import { prefetchAvatars } from "./prefetch";
@@ -71,6 +73,34 @@ export interface RenderResult {
     muxMs: number;
     peakHeapMb: number;
   };
+}
+
+/**
+ * Fecha o Chrome sem poluir o terminal. O Puppeteer pede para o Chrome fechar e, se ele não sair
+ * em 5 s, roda `taskkill /T /F` com a saída ligada ao terminal: no Windows os processos filhos que
+ * já fecharam viram linhas de "ERRO: … não pôde ser finalizado". Aqui esperamos mais e, se ainda
+ * precisar, rodamos o taskkill calado.
+ */
+async function closeChrome(browser: Browser, graceMs = 20_000): Promise<void> {
+  const proc = browser.process();
+  const exited = proc && proc.exitCode === null && proc.signalCode === null ? once(proc, "exit") : null;
+  if (exited) {
+    try {
+      const session = await browser.target().createCDPSession();
+      void session.send("Browser.close").catch(() => {});
+    } catch {
+      // conexão já caiu: segue para o fallback
+    }
+    const gone = await Promise.race([exited.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), graceMs).unref())]);
+    if (!gone && process.platform === "win32" && proc!.pid) {
+      await new Promise<void>((r) =>
+        execFile("taskkill", ["/pid", String(proc!.pid), "/T", "/F"], { windowsHide: true }, () => r()),
+      );
+      await Promise.race([exited, new Promise((r) => setTimeout(r, 5_000).unref())]);
+    }
+  }
+  // Com o processo já encerrado, o Puppeteer só desconecta (não chama o taskkill de novo)
+  await browser.close().catch(() => {});
 }
 
 interface ArenaWindow {
@@ -253,7 +283,7 @@ export async function renderMatchVideo(opts: RenderOptions): Promise<RenderResul
     encoder.kill();
     throw err;
   } finally {
-    await browser.close().catch(() => {});
+    await closeChrome(browser);
     await server.close();
     await rm(tmp, { recursive: true, force: true });
   }
