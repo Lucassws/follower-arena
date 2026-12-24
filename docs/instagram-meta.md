@@ -196,7 +196,7 @@ Os analistas leem em inglês. Sugestões:
 | "Verificar e salvar" do webhook falha | Deploy sem `INSTAGRAM_WEBHOOK_VERIFY_TOKEN`/`INSTAGRAM_APP_SECRET` (faltou o Redeploy), ou URL errada |
 | Erro de "redirect_uri" ao conectar | A URL de redirecionamento não foi registrada na configuração (Parte 2, item 4), ou o `PANEL_URL` está diferente |
 | "Nenhum perfil do Instagram foi compartilhado" ao conectar | No login da Meta, o perfil não foi selecionado. Clique em Reconectar e selecione o perfil |
-| Comentário não aparece em Inscrições | Conta privada; campo `comments` não assinado; em desenvolvimento, quem comentou não é testador; o comentário não tem a palavra exata |
+| Comentário não aparece em Inscrições | Conta privada; campo `comments` não assinado; em desenvolvimento, quem comentou não é testador; o comentário não tem a palavra-chave, uma variação dela ("arenaaa") nem um pedido como "eu" ou "quero participar" |
 | Inscrição fica em "Falhou" | Veja o erro na linha. "Permitir acesso a mensagens" desligado no Instagram é o mais comum |
 | Respondeu o direct e nada aconteceu | Campo `messages` não assinado, ou a pessoa respondeu depois de 30 dias (comente de novo) |
 | "Acesso expirado" em Configurações | App removido do portfólio, perfil movido para outro portfólio, ou configuração com validade. Clique em Reconectar |

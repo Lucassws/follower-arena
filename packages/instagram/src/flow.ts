@@ -5,7 +5,7 @@
 import { renderTemplate } from "@follower-arena/shared";
 import type { Database } from "@follower-arena/database";
 import { InstagramApiError, type InstagramApi, type UserProfile } from "./graph";
-import { hasKeyword, isLeaveCommand } from "./keyword";
+import { hasKeyword, isLeaveCommand, wantsToEnter } from "./keyword";
 
 type Fn<K extends keyof Database["public"]["Functions"]> = Database["public"]["Functions"][K];
 type Row<K extends keyof Database["public"]["Functions"]> = Fn<K>["Returns"] extends (infer R)[] ? R : Fn<K>["Returns"];
@@ -58,7 +58,7 @@ export async function handleEvent(ev: StoredEvent, store: EntryStore, api: Insta
 
   if (ev.kind === "comment") {
     const { commentId, mediaId = "", username = ev.sender_id } = ev.payload;
-    if (!commentId || !hasKeyword(text, t.keyword)) return "ignored";
+    if (!commentId || !wantsToEnter(text, t.keyword)) return "ignored";
 
     const { entry_id, action } = await store.registerComment({
       p_social_account_id: accountId,

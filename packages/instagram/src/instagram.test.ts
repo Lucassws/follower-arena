@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { type ArenaTexts, type EntryStore, handleEvent, LEFT_TEXT, type StoredEvent } from "./flow";
 import { InstagramApiError, type InstagramApi, type UserProfile } from "./graph";
-import { hasKeyword, isLeaveCommand } from "./keyword";
+import { hasKeyword, isLeaveCommand, wantsToEnter } from "./keyword";
 import { parseWebhook, verifySignature } from "./webhook";
 
 describe("palavra-chave", () => {
@@ -11,10 +11,50 @@ describe("palavra-chave", () => {
     ["quero entrar na arena!!", true],
     ["#Arena 🔥", true],
     ["Arêna", true],
-    ["arenas", false],
-    ["ar ena", false],
+    ["arenaaaaa", true],
+    ["areena", true],
+    ["AAARRREEENNNAAA!!!", true],
+    ["arenna", true],
+    ["arema", true],
+    ["arna", true],
+    ["aerna", true],
+    ["arenas", true],
+    ["ar ena", true],
+    ["A R E N A", true],
+    ["queroarena", true],
+    ["𝐀𝐫𝐞𝐧𝐚", true],
+    ["areia", false],
+    ["a rena do papai noel", false],
+    ["morena linda", false],
+    ["antena", false],
+    ["@follower.arena1 que legal", false],
     ["", false],
   ])("%s → %s", (text, expected) => expect(hasKeyword(text, "ARENA")).toBe(expected));
+
+  it("palavra-chave curta: aceita letra repetida, mas não erro nem palavra grudada", () => {
+    expect(hasKeyword("euuuu", "EU")).toBe(true);
+    expect(hasKeyword("meu", "EU")).toBe(false);
+    expect(hasKeyword("ei", "EU")).toBe(false);
+  });
+
+  it.each([
+    ["Eu", true],
+    ["euuu 🔥🔥", true],
+    ["EU EU EU", true],
+    ["eu quero!!", true],
+    ["quero participar", true],
+    ["como faço pra entrar?", true],
+    ["eu também", true],
+    ["@amigo eu", true],
+    ["arenaaa", true],
+    ["eu acho que foi roubado", false],
+    ["eu ganhei ontem", false],
+    ["não quero", false],
+    ["meu deus", false],
+    ["que jogo", false],
+    ["sim", false],
+    ["🔥🔥", false],
+  ])("quer entrar? %s → %s", (text, expected) => expect(wantsToEnter(text, "ARENA")).toBe(expected));
 
   it("SAIR só quando a mensagem é só isso", () => {
     expect(isLeaveCommand("sair")).toBe(true);
@@ -127,6 +167,16 @@ describe("fluxo de inscrição", () => {
     expect(await handleEvent(commentEv("quero #arena"), s.store, s.api)).toBe("done");
     expect(s.sent).toEqual(["reply:C1:Responda para entrar"]);
     expect(s.calls).toEqual(["markDm:true"]);
+  });
+
+  it("comentário 'euuu' → recebe o direct; no direct, 'eu' sozinho não conta como palavra-chave", async () => {
+    const s = setup();
+    expect(await handleEvent(commentEv("euuu"), s.store, s.api)).toBe("done");
+    expect(s.sent).toEqual(["reply:C1:Responda para entrar"]);
+    let seen: boolean | undefined;
+    s.store.messageIntent = async (_a, _u, kw) => ((seen = kw), "none" as never);
+    await handleEvent(messageEv("eu"), s.store, s.api);
+    expect(seen).toBe(false);
   });
 
   it("comentário sem a palavra → nada", async () => {

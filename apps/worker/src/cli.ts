@@ -8,6 +8,8 @@
  *       gera (ou refaz) o vídeo de uma partida já calculada
  *   npm run demo -- [--n 300] [--seed 42] [--out demo.mp4] [--fps 30] [--theme natal|anonovo]
  *       vídeo de teste com participantes fictícios, sem banco
+ *   npm run comments -- [--enviar]
+ *       mostra quem comentou errado nos últimos dias e ficou sem direct; com --enviar, manda o direct
  */
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -106,10 +108,25 @@ async function render() {
   await renderMatch(matchId, { onProgress: progress, resetAttempts: true });
 }
 
-const commands: Record<string, () => Promise<void>> = { demo, match, render };
+async function comments() {
+  const { values } = parseArgs({ args: rest, options: { enviar: { type: "boolean", default: false } } });
+  const { createServiceClient } = await import("@follower-arena/database/server");
+  const { findMissedComments, recoverComments } = await import("@follower-arena/instagram");
+  const db = createServiceClient();
+  const missed = await findMissedComments(db);
+  if (!missed.length) return console.log("Ninguém ficou de fora nos últimos dias. ✔");
+  console.log(`${missed.length} pessoa(s) tentaram entrar e não receberam o direct:`);
+  for (const c of missed) console.log(`  @${c.username}: "${c.text.replace(/\s+/g, " ").slice(0, 80)}"`);
+  if (!values.enviar) return console.log("\nNada foi enviado. Para mandar o direct a essas pessoas: npm run comentarios:enviar");
+  const r = await recoverComments(db, missed);
+  console.log(`\n✔ ${r.processed} tratados, ${r.failed} com erro (o worker tenta de novo os que falharam)`);
+  if (r.authErrors) throw new Error("O Instagram recusou o acesso. Clique em Reconectar em Configurações.");
+}
+
+const commands: Record<string, () => Promise<void>> = { demo, match, render, comments };
 const fn = command ? commands[command] : undefined;
 if (!fn) {
-  console.error("Comandos: match | render <match_id> | demo");
+  console.error("Comandos: match | render <match_id> | demo | comments [--enviar]");
   process.exit(1);
 }
 try {

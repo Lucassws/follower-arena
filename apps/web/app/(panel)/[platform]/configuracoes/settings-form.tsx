@@ -164,7 +164,7 @@ export function SettingsForm({
           são enviados pela API oficial; quem manda <strong>SAIR</strong> sai da arena e não volta sozinho.
         </p>
         <div className="space-y-4">
-          <Field label="Palavra-chave do comentário" error={fe.entry_keyword} hint="Quem comentar esta palavra recebe o direct">
+          <Field label="Palavra-chave do comentário" error={fe.entry_keyword} hint="Quem comentar esta palavra recebe o direct. Também valem variações (arenaaa, areena) e pedidos como “eu” ou “quero participar”">
             <input name="entry_keyword" value={keyword} onChange={(e) => setKeyword(e.target.value)} className={cn(inputClass, "sm:w-60")} />
           </Field>
           <Field

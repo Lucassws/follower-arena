@@ -8,6 +8,7 @@
     "match": "tsx src/cli.ts match",
     "render": "tsx src/cli.ts render",
     "demo": "tsx src/cli.ts demo",
+    "comments": "tsx src/cli.ts comments",
     "start": "tsx src/daemon.ts",
     "perf": "tsx src/perf.ts",
     "telegram": "tsx src/telegram-setup.ts"

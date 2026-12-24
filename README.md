@@ -478,7 +478,7 @@ sem conta no Supabase. Eles cobrem:
 
 - Instagram: fluxo completo comentário → direct → confirmação, quem não segue, webhook repetido, anti-spam de
   24 h, inscrição só pelo direct, SAIR, troca de foto, reverificação, novas tentativas dos eventos, assinatura do
-  webhook, palavra-chave (acentos, #, palavra inteira), apagar dados (LGPD) e o token invisível para o painel;
+  webhook, palavra-chave (acentos, #, letras repetidas, erro de digitação, "eu quero"), apagar dados (LGPD) e o token invisível para o painel;
 - fila: sem duplicar a tarefa diária, cada tarefa para um único worker, nova tentativa com espera crescente,
   desistência no limite, recuperação de worker que caiu, botões do painel só para admin;
 - agenda: horário e fuso, partida atrasada (PC ligado depois) até 12 h, automação desligada;
