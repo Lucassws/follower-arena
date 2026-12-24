@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Pagination } from "@/components/pagination";
+import { PartyHat } from "@/components/party-hat";
 import { SantaHat } from "@/components/santa-hat";
 import {
   Card,
@@ -100,7 +101,7 @@ export async function RankingView({
   const basePath = date ? dayLink(match.match_date) : "/ranking";
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <TrackView
         path={date ? dayLink(match.match_date) : "/ranking"}
         searched={!!search}
@@ -173,6 +174,9 @@ export async function RankingView({
                         avatarPath={x.avatar_path}
                         size={pos === 1 ? 88 : 64}
                       />
+                      {pos === 1 && theme === "newyear" && (
+                        <PartyHat className="absolute -top-11 left-2 w-12 -rotate-12 drop-shadow" />
+                      )}
                       {pos === 1 && theme === "christmas" && (
                         <SantaHat className="absolute -top-7 -left-3 w-[72px] -rotate-12 drop-shadow" />
                       )}

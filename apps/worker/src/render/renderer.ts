@@ -10,6 +10,7 @@ import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PHOTO_LIMIT, survivorsAt, type EngineParticipant, type MatchOutcome } from "@follower-arena/game-engine";
+import type { Theme } from "@follower-arena/shared";
 import puppeteer, { type Browser } from "puppeteer-core";
 import { GAME_DIST_DIR } from "../config";
 import { muxAudio, startVideoEncoder } from "./ffmpeg";
@@ -35,8 +36,8 @@ export interface InjectedMatch {
   introText: string;
   championText: string;
   outroText: string;
-  /** Visual: "christmas" = Natal. */
-  theme?: "default" | "christmas";
+  /** Tema visual do vídeo. */
+  theme?: Theme;
 }
 
 export interface RenderOptions {

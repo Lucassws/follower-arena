@@ -1,10 +1,13 @@
 "use client";
 
 import type { ApplicationSettingsRow } from "@follower-arena/database";
-import { renderTemplate, THEME_LABELS, THEME_SETTINGS } from "@follower-arena/shared";
+import { renderTemplate, THEME_SCHEDULE, THEME_SETTINGS } from "@follower-arena/shared";
 import { useActionState, useState } from "react";
 import { buttonClass, Card, cn, inputClass } from "@/components/ui";
 import { saveSettings, type SettingsState } from "./actions";
+
+/** "2026-12-26" → "26/12" */
+const shortDate = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
 function Field({
   label,
@@ -121,12 +124,12 @@ export function SettingsForm({
           <Field
             label="Tema visual"
             error={fe.visual_theme}
-            hint="Vale para tudo: vídeo, som, ranking público e painel. Normal = o visual de sempre. Tema = o tema atual (Natal: neve, fundo vermelho, gorro no campeão, presente que dá vida, estrela no lugar do espinho e Jingle Bells)"
+            hint={`Vale para tudo: vídeo, som, ranking público e painel. Normal = o visual de sempre. Tema = troca sozinho nas datas: ${THEME_SCHEDULE.map((t) => `${t.name} de ${shortDate(t.from)} a ${shortDate(t.to)}`).join("; ")}. Fora dessas datas, fica o visual normal`}
           >
             <select name="visual_theme" defaultValue={settings.visual_theme ?? "default"} className={inputClass}>
               {THEME_SETTINGS.map((t) => (
                 <option key={t} value={t}>
-                  {THEME_LABELS[t]}
+                  {t === "theme" ? "Tema da época (automático por data)" : "Normal"}
                 </option>
               ))}
             </select>
@@ -194,7 +197,7 @@ export function SettingsForm({
               <textarea name="outro_text" rows={2} value={outro} onChange={(e) => setOutro(e.target.value)} className={inputClass} />
             </Field>
           </div>
-          <div aria-label="Prévia" className="mx-auto flex aspect-[9/16] w-full max-w-[220px] flex-col justify-between rounded-2xl bg-gradient-to-b from-violet-950 via-[#0d0d1f] to-blue-950 p-4 text-center ring-1 ring-white/10">
+          <div aria-label="Prévia" className="mx-auto flex aspect-[9/16] w-full max-w-[220px] flex-col justify-between rounded-2xl bg-gradient-to-b from-violet-950 via-page to-blue-950 p-4 text-center ring-1 ring-white/10">
             <p className="text-[10px] uppercase tracking-widest text-violet-300">Prévia</p>
             <p className="text-base font-black leading-tight">{renderTemplate(intro, vars)}</p>
             <div className="mx-auto size-20 rounded-full border-2 border-dashed border-white/20" />

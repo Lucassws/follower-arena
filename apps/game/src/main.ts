@@ -56,7 +56,7 @@ async function boot() {
   const photos = await loadPhotos(opts.participants);
   state.photosLoaded = photos.size;
   const photosMs = performance.now() - bootStart;
-  const sfx = new Sfx(opts.sound, opts.volume, opts.theme === "christmas");
+  const sfx = new Sfx(opts.sound, opts.volume, opts.theme);
 
   let frame = 0;
   if (render) {

@@ -134,10 +134,11 @@ seed, duração, velocidade, obstáculos).
 ### Arena 2.1: tema de Natal (só visual)
 
 - Configuração `visual_theme` (`default` | `theme`, migration `20261214000014_visual_theme.sql`), válida para
-  vídeo, som, ranking e painel. `theme` liga o **tema atual** (`CURRENT_THEME` em `packages/shared/src/theme.ts`,
-  hoje `christmas`). Só existe um tema no código por vez: um tema novo substitui o anterior.
+  vídeo, som, ranking e painel. `theme` liga o **tema da data**, pela agenda `THEME_SCHEDULE` em
+  `packages/shared/src/theme.ts` (Natal até 25/12/2026, Ano Novo de 26/12 a 02/01/2027). Fora das datas, visual normal.
+  O tema de Ano Novo do jogo fica em `apps/game/src/newyear.ts`; temas que já passaram podem ser apagados.
 - O worker resolve o tema ao criar a partida e guarda em `settings_snapshot.theme`; o jogo recebe `theme`
-  (ou `?theme=natal` na URL; `npm run video:demo -- --theme natal`).
+  (ou `?theme=natal`/`anonovo` na URL; `npm run video:demo -- --theme anonovo`).
 - Jogo (`apps/game/src/theme.ts` → `PALETTES`): fundo vermelho, neve, luzinhas, parede de bengala, estrela no
   lugar do espinho, bola de árvore no lugar do bumper, presente no lugar do coração, bola de árvore
   explosiva no lugar da bomba, gorro no campeão.

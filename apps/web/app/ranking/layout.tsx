@@ -24,7 +24,7 @@ export default async function PublicLayout({
       <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4">
         <header className="flex items-center justify-between gap-3 py-5">
           <Link href="/ranking" aria-label="Ranking da Arena">
-            <Logo christmas={theme === "christmas"} />
+            <Logo theme={theme} />
           </Link>
           <nav className="flex items-center gap-1 text-sm">
             <Link

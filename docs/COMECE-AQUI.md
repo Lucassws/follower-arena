@@ -512,14 +512,14 @@ for rodada e o código publicado.
 há só duas opções, e elas valem para **tudo** (vídeo, som, página do ranking e painel):
 
 - **Normal** (padrão): tudo como sempre foi.
-- **Tema**: liga o tema atual. Hoje é o **Natal**. Quando um tema novo for feito (Ano Novo, Carnaval...), ele
-  substitui o de Natal no código e a mesma opção passa a ligar o novo.
+- **Tema da época**: troca sozinho pela data. **Natal** até 25/12, **Ano Novo** (branco e dourado) de 26/12 a
+  02/01/2027. Fora dessas datas, volta ao visual normal sem você mexer em nada.
 
 No vídeo de Natal: fundo vermelho, neve, luzinhas, parede de bengala, estrela no lugar do espinho, presente no
 lugar do coração, bola de árvore explosiva no lugar da bomba e gorro no campeão. O som também muda:
 sininhos e guizos, "Jingle Bells" baixinho durante a batalha e o refrão no pódio. A partida em si (quem
 ganha) não muda nada. Cada partida guarda o tema com que foi criada: refazer o vídeo depois mantém o visual
-(enquanto aquele tema ainda existir no código). Para ver um teste sem banco: `npm run video:demo -- --theme natal`.
+(enquanto aquele tema ainda existir no código). Para ver um teste sem banco: `npm run video:demo -- --theme natal` (ou `anonovo`).
 
 > Se a página mostrar "O ranking está indisponível agora", a migration 12 ainda não foi rodada.
 

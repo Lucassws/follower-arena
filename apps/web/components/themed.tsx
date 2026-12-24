@@ -1,6 +1,6 @@
 import type { Theme } from "@follower-arena/shared";
 
-/** Envolve a página com as cores do tema e, no Natal, a neve caindo. */
+/** Envolve a página com as cores do tema e o enfeite caindo (neve no Natal, papel picado no Ano Novo). */
 export function Themed({
   theme,
   children,
@@ -8,9 +8,9 @@ export function Themed({
   theme: Theme;
   children: React.ReactNode;
 }) {
-  if (theme !== "christmas") return <>{children}</>;
+  if (theme === "default") return <>{children}</>;
   return (
-    <div className="theme-christmas">
+    <div className={`theme-${theme}`}>
       <div className="snow" aria-hidden />
       {children}
     </div>

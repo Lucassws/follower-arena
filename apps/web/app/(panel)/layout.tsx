@@ -13,7 +13,6 @@ export default async function PanelLayout({
 }) {
   const { user } = await requireAdmin();
   const theme = await getVisualTheme();
-  const christmas = theme === "christmas";
 
   const signOutButton = (
     <form action={signOut}>
@@ -32,7 +31,7 @@ export default async function PanelLayout({
         {/* Desktop: barra lateral */}
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line px-4 py-6 lg:flex">
           <div className="mb-8 px-2">
-            <Logo christmas={christmas} />
+            <Logo theme={theme} />
           </div>
           <Nav orientation="vertical" />
           <div className="mt-auto border-t border-line pt-4">
@@ -47,7 +46,7 @@ export default async function PanelLayout({
           {/* Celular/tablet: barra superior */}
           <header className="sticky top-0 z-20 border-b border-line bg-page/85 px-4 pt-3 backdrop-blur lg:hidden">
             <div className="mb-2 flex items-center justify-between">
-              <Logo christmas={christmas} />
+              <Logo theme={theme} />
               {signOutButton}
             </div>
             <Nav orientation="horizontal" />

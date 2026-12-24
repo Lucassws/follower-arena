@@ -121,7 +121,7 @@ async function ensureMatch(
       match_date: date,
       kind,
       seed: generateSeed(),
-      settings_snapshot: matchSettingsFrom(settings) as unknown as Json,
+      settings_snapshot: matchSettingsFrom(settings, date) as unknown as Json,
     })
     .select("*")
     .single();

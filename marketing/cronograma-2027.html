@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Follower Arena: o que vem por aí</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 1080px; height: 1350px; overflow: hidden; position: relative;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #3b2a0a;
+    background:
+      radial-gradient(700px 520px at 95% 6%, rgba(250,204,21,.34), transparent 70%),
+      radial-gradient(700px 520px at 0% 100%, rgba(212,160,23,.26), transparent 70%),
+      #fffdf8;
+    padding: 64px 64px 0;
+  }
+  svg.flags { position: absolute; left: 0; top: 0; }
+  .hero { display: flex; align-items: center; justify-content: space-between; height: 330px; margin-top: 16px; }
+  .handle { font-size: 28px; font-weight: 700; color: #8a5a00; }
+  h1 { font-size: 104px; line-height: .98; font-weight: 900; letter-spacing: -3px; margin-top: 12px; }
+  h1 b { color: #c08a00; }
+  .sub { font-size: 31px; color: #6b5526; margin-top: 18px; }
+  .arena { width: 330px; height: 330px; border-radius: 50%; object-fit: cover; flex: none; filter: drop-shadow(0 14px 26px rgba(138,90,0,.3)); }
+  .list { position: relative; margin-top: 34px; display: grid; gap: 16px; }
+  .row { display: grid; grid-template-columns: 178px 1fr; background: #fff; border: 2px solid #ecd9a4; border-radius: 26px; overflow: hidden; box-shadow: 0 8px 22px rgba(138,90,0,.1); }
+  .when { background: #f6e3ac; display: grid; place-content: center; text-align: center; font-weight: 900; font-size: 40px; color: #5c3d00; }
+  .when small { display: block; font-size: 23px; font-weight: 700; color: #7a5510; }
+  .what { padding: 19px 26px 21px; }
+  .what h2 { font-size: 35px; font-weight: 900; line-height: 1.15; }
+  .what p { font-size: 26px; line-height: 1.32; color: #6b5526; margin-top: 4px; }
+  .now { border-color: #c08a00; }
+  .now .when { background: linear-gradient(160deg, #e9b93a, #c08a00); color: #fff; }
+  .now .when small { color: #fff; }
+  .secret { background: #3b2a0a; border-color: #3b2a0a; }
+  .secret .when { background: #2a1d05; color: #f6d365; font-size: 58px; }
+  .secret h2 { color: #f6d365; } .secret p { color: #f3e4bb; }
+  .cta { position: absolute; left: 64px; right: 64px; bottom: 44px; display: flex; justify-content: space-between; align-items: center; }
+  .cta strong { font-size: 33px; font-weight: 900; }
+  .cta span { font-size: 23px; color: #7a6434; }
+</style>
+</head>
+<body>
+  <svg class="flags" width="1080" height="70" viewBox="0 0 1080 70" aria-hidden="true"></svg>
+  <div class="hero">
+    <div>
+      <div class="handle">@follower.arena1</div>
+      <h1>O que vem<br />em <b>2027</b></h1>
+      <div class="sub">A arena vai ficar muito maior.</div>
+    </div>
+    <img class="arena" src="arena-ano-novo.jpg" alt="Arena de Ano Novo" />
+  </div>
+  <div class="list">
+    <div class="row now">
+      <div class="when">26/12<small>até 02/01</small></div>
+      <div class="what"><h2>Arena de Ano Novo</h2><p>Arena branca e dourada, fogos, rojão e chapéu de festa pro campeão.</p></div>
+    </div>
+    <div class="row">
+      <div class="when">JAN</div>
+      <div class="what"><h2>Batalha da Semana e do Mês</h2><p>Só quem subiu ao pódio entra. E chegam o XP, os níveis e a sua página de jogador.</p></div>
+    </div>
+    <div class="row">
+      <div class="when">FEV</div>
+      <div class="what"><h2>Lojinha da Arena</h2><p>Deixe sua bolinha única: cor do nome, borda da foto, rastro e música de vitória.</p></div>
+    </div>
+    <div class="row">
+      <div class="when">MAR</div>
+      <div class="what"><h2>Arena Extra</h2><p>Uma segunda batalha, em outro horário, com itens especiais.</p></div>
+    </div>
+    <div class="row secret">
+      <div class="when">?</div>
+      <div class="what"><h2>Projeto secreto</h2><p>Um tipo de batalha que você ainda não viu por aqui.</p></div>
+    </div>
+  </div>
+  <div class="cta"><strong>Qual você quer ver primeiro? Comente!</strong><span>As datas podem mudar</span></div>
+  <script>
+    const colors = ["#d4a017", "#ffffff", "#f3d06b"];
+    const y = (x) => 6 + Math.sin((x / 1080) * Math.PI) * 14;
+    let s = "";
+    for (let k = 0; k < 18; k++) {
+      const x = k * 60 + 6;
+      s += `<path d="M${x} ${y(x)} L${x + 48} ${y(x + 48)} L${x + 24} ${y(x + 24) + 38} Z" fill="${colors[k % 3]}" stroke="#c99a1c" stroke-width="2"/>`;
+    }
+    document.querySelector(".flags").innerHTML = s;
+  </script>
+</body>
+</html>

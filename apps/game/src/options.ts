@@ -1,5 +1,5 @@
 import { prepareRoster, type EngineParticipant } from "@follower-arena/game-engine";
-import { fakePeople, generateSeed } from "@follower-arena/shared";
+import { fakePeople, generateSeed, parseTheme, type Theme } from "@follower-arena/shared";
 
 /** Tudo que o jogo precisa para rodar uma partida. */
 export interface GameOptions {
@@ -19,8 +19,8 @@ export interface GameOptions {
   introText: string;
   championText: string;
   outroText: string;
-  /** Visual: "christmas" = Natal (neve, gorro, presente, estrela). */
-  theme: "default" | "christmas";
+  /** Tema visual (só o desenho e o som: a física é a mesma). */
+  theme: Theme;
 }
 
 declare global {
@@ -48,7 +48,7 @@ const num = (v: string | null, fallback: number) => (v !== null && v !== "" && N
 
 /**
  * Lê as opções: partida injetada pelo servidor ou parâmetros da URL com participantes fictícios.
- *   /?n=2000&seed=123&speed=1&obstacles=6&battle=45&sound=1&volume=70&theme=natal
+ *   /?n=2000&seed=123&speed=1&obstacles=6&battle=45&sound=1&volume=70&theme=natal (ou anonovo)
  */
 export function readOptions(): GameOptions {
   const q = new URLSearchParams(location.search);
@@ -80,6 +80,6 @@ export function readOptions(): GameOptions {
     introText: injected?.introText ?? "HOJE: {participantes} SEGUIDORES NA ARENA!",
     championText: injected?.championText ?? "PARABÉNS AO CAMPEÃO!",
     outroText: injected?.outroText ?? "Quer participar da próxima batalha? Comente {palavra} no nosso último post!",
-    theme: (injected?.theme ?? q.get("theme")) === "christmas" || q.get("theme") === "natal" ? "christmas" : "default",
+    theme: parseTheme(injected?.theme ?? { natal: "christmas", anonovo: "newyear" }[q.get("theme") ?? ""] ?? q.get("theme")),
   };
 }

@@ -1,3 +1,5 @@
+import type { Theme } from "@follower-arena/shared";
+
 /**
  * Efeitos sonoros sintetizados (sem arquivos de áudio, sem licenças).
  * Cada som é uma função (contexto, saída, instante): funciona no AudioContext ao vivo
@@ -7,7 +9,9 @@
 export type SoundName =
   | "pop" | "spike" | "click" | "boing" | "whoosh" | "beep" | "go" | "stinger" | "fanfare" | "reveal" | "boom" | "heal" | "warp" | "alarm"
   // Natal
-  | "bell" | "sleigh" | "ornament" | "twinkle" | "jingle" | "xmasFanfare" | "chimes" | "shatter";
+  | "bell" | "sleigh" | "ornament" | "twinkle" | "jingle" | "xmasFanfare" | "chimes" | "shatter"
+  // Ano Novo
+  | "toll" | "crackle" | "tick" | "clink" | "firework" | "auldFanfare";
 
 /** freq: só para "bell" (nota da música). */
 type Synth = (ctx: BaseAudioContext, out: AudioNode, t: number, intensity: number, freq?: number) => void;
@@ -23,8 +27,21 @@ const CHRISTMAS: Partial<Record<SoundName, SoundName>> = {
   boom: "shatter",
 };
 
+/** No Ano Novo: badalada, faísca, relógio, brinde e fogos. */
+const NEWYEAR: Partial<Record<SoundName, SoundName>> = {
+  stinger: "toll",
+  spike: "crackle",
+  boing: "tick",
+  heal: "clink",
+  fanfare: "auldFanfare",
+  reveal: "chimes",
+  boom: "firework",
+};
+
+const SOUND_MAPS: Partial<Record<Theme, Partial<Record<SoundName, SoundName>>>> = { christmas: CHRISTMAS, newyear: NEWYEAR };
+
 // Notas (Hz)
-const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, C4 = 261.63, G3 = 196.0, F3 = 174.61, D4 = 293.66;
+const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, C4 = 261.63, G3 = 196.0, F3 = 174.61, D4 = 293.66, G4 = 392.0, A4 = 440.0, A5 = 880.0;
 
 /**
  * Refrão de "Jingle Bells" (James Lord Pierpont, 1857 — domínio público).
@@ -50,22 +67,60 @@ const JINGLE: [number, number][] = [
 ];
 /** Baixo: uma nota por compasso (4 tempos), acompanhando o refrão. */
 const JINGLE_BASS = [C4, C4, C4, C4, F3, C4, D4, G3, C4, C4, C4, C4, F3, C4, G3, C4];
-const BEAT = 0.36; // segundos por tempo
-const LOOP_BEATS = JINGLE.reduce((s, [, d]) => s + d, 0);
+
+/**
+ * "Auld Lang Syne" (melodia tradicional escocesa, século XVIII — domínio público), a música da virada.
+ * Começa com um tempo de "anacruse" antes do primeiro compasso.
+ */
+const AULD: [number, number][] = [
+  [G4, 1],
+  [C5, 1.5], [C5, 0.5], [C5, 1], [E5, 1],
+  [D5, 1.5], [C5, 0.5], [D5, 1], [E5, 1],
+  [C5, 1.5], [C5, 0.5], [E5, 1], [G5, 1],
+  [A5, 3], [A5, 1],
+  [G5, 1.5], [E5, 0.5], [E5, 1], [C5, 1],
+  [D5, 1.5], [C5, 0.5], [D5, 1], [E5, 1],
+  [C5, 1.5], [A4, 0.5], [A4, 1], [G4, 1],
+  [C5, 3], [A5, 1],
+  [G5, 1.5], [E5, 0.5], [E5, 1], [C5, 1],
+  [D5, 1.5], [C5, 0.5], [D5, 1], [A5, 1],
+  [G5, 1.5], [E5, 0.5], [E5, 1], [G5, 1],
+  [A5, 3], [A5, 1],
+  [G5, 1.5], [E5, 0.5], [E5, 1], [C5, 1],
+  [D5, 1.5], [C5, 0.5], [D5, 1], [E5, 1],
+  [C5, 1.5], [A4, 0.5], [A4, 1], [G4, 1],
+  [C5, 3],
+];
+const AULD_BASS = [C4, G3, C4, F3, C4, G3, F3, C4, C4, G3, C4, F3, C4, G3, F3, C4];
+
+interface Song {
+  melody: [number, number][];
+  bass: number[];
+  /** Segundos por tempo. */
+  beat: number;
+  /** Tempos antes do primeiro compasso. */
+  pickup: number;
+}
+const SONGS: Partial<Record<Theme, Song>> = {
+  christmas: { melody: JINGLE, bass: JINGLE_BASS, beat: 0.36, pickup: 0 },
+  newyear: { melody: AULD, bass: AULD_BASS, beat: 0.4, pickup: 1 },
+};
 
 /** Notas da música de fundo entre start e end (segundos), em loop. */
-function musicNotes(start: number, end: number): { t: number; freq: number; k: number }[] {
+function musicNotes(song: Song, start: number, end: number): { t: number; freq: number; k: number }[] {
   const out: { t: number; freq: number; k: number }[] = [];
-  for (let loop = start; loop < end; loop += LOOP_BEATS * BEAT) {
+  const BEAT = song.beat;
+  const beats = song.melody.reduce((s, [, d]) => s + d, 0);
+  for (let loop = start; loop < end; loop += beats * BEAT) {
     let beat = 0;
-    for (const [f, d] of JINGLE) {
+    for (const [f, d] of song.melody) {
       const t = loop + beat * BEAT;
       if (t >= end) return out;
       out.push({ t, freq: f, k: 1 });
       beat += d;
     }
-    JINGLE_BASS.forEach((f, bar) => {
-      const t = loop + bar * 4 * BEAT;
+    song.bass.forEach((f, bar) => {
+      const t = loop + (song.pickup + bar * 4) * BEAT;
       if (t < end) out.push({ t, freq: f, k: 0.8 });
     });
   }
@@ -174,6 +229,38 @@ export const SYNTHS: Record<SoundName, Synth> = {
     }
     for (let i = 0; i < b; i += 1) sleighBells(ctx, out, t + i * beat, 2, 0.05, 0.14 * k);
   },
+  toll: (ctx, out, t, k) => {
+    // badalada do sino da meia-noite
+    bellTone(ctx, out, t, G3, 0.34 * k, 2.2);
+    bellTone(ctx, out, t, G4, 0.12 * k, 1.4);
+  },
+  crackle: (ctx, out, t, k) => {
+    [0, 0.03, 0.05, 0.09, 0.12].forEach((d, i) => burst(ctx, out, t + d, 5200 + i * 900, 2.5, 0.03, 0.26 * k));
+  },
+  tick: (ctx, out, t, k) => {
+    tone(ctx, out, t, "triangle", 2100, 1500, 0.03, 0.2 * k);
+    tone(ctx, out, t + 0.09, "triangle", 1500, 1100, 0.03, 0.14 * k);
+  },
+  clink: (ctx, out, t, k) => {
+    bellTone(ctx, out, t, 2349, 0.13 * k, 0.6);
+    bellTone(ctx, out, t + 0.06, 3136, 0.11 * k, 0.8);
+  },
+  firework: (ctx, out, t, k) => {
+    tone(ctx, out, t, "sine", 130, 36, 0.7, 0.6 * k);
+    burst(ctx, out, t, 1100, 0.6, 0.5, 0.4 * k, 140);
+    // chuva de faíscas depois do estouro
+    for (let i = 0; i < 14; i++) burst(ctx, out, t + 0.22 + i * 0.045, 4200 + ((i * 1700) % 4000), 3, 0.035, 0.16 * k * (1 - i / 18));
+  },
+  auldFanfare: (ctx, out, t, k) => {
+    const beat = 0.26;
+    let b = 0;
+    for (const [f, d] of AULD.slice(0, 14)) {
+      bellTone(ctx, out, t + b * beat, f, 0.16 * k, d >= 3 ? 1.6 : 0.6);
+      tone(ctx, out, t + b * beat, "triangle", f / 2, f / 2, Math.min(0.8, d * beat), 0.12 * k);
+      b += d;
+    }
+    for (const d of [0.1, 1.3, 2.5, 3.6]) SYNTHS.firework(ctx, out, t + d, 0.35 * k);
+  },
   pop: (ctx, out, t, k) => {
     tone(ctx, out, t, "sine", 700 + 300 * k, 140, 0.12, 0.35 * k);
     burst(ctx, out, t, 2400, 1.2, 0.05, 0.18 * k);
@@ -237,6 +324,7 @@ export class Sfx {
   private windowCount = 0;
   private clock: (() => number) | null = null;
   private readonly events: SoundEvent[] = [];
+  private readonly song: Song | undefined;
   private musicStart: number | null = null;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private musicGain: GainNode | null = null;
@@ -244,9 +332,11 @@ export class Sfx {
   constructor(
     private readonly enabled: boolean,
     private readonly volume: number,
-    /** Tema de Natal: troca os sons e libera a música de fundo. */
-    private readonly christmas = false,
-  ) {}
+    /** Tema: troca os sons e escolhe a música de fundo. */
+    private readonly theme: Theme = "default",
+  ) {
+    this.song = SONGS[theme];
+  }
 
   private now(): number | null {
     if (this.clock) return this.clock();
@@ -254,9 +344,10 @@ export class Sfx {
     return this.ctx.currentTime;
   }
 
-  /** Música de fundo (só no Natal): começa agora e vai em loop até stopMusic(). */
+  /** Música de fundo (só nos temas): começa agora e vai em loop até stopMusic(). */
   startMusic() {
-    if (!this.christmas || !this.enabled || this.volume <= 0 || this.musicStart !== null) return;
+    const song = this.song;
+    if (!song || !this.enabled || this.volume <= 0 || this.musicStart !== null) return;
     const now = this.now();
     if (now === null) return;
     this.musicStart = now + 0.3;
@@ -268,7 +359,7 @@ export class Sfx {
     let scheduled = this.musicStart;
     const tick = () => {
       const until = ctx.currentTime + 1.5;
-      for (const n of musicNotes(this.musicStart!, until)) {
+      for (const n of musicNotes(song, this.musicStart!, until)) {
         if (n.t >= scheduled) SYNTHS.bell(ctx, this.musicGain!, n.t, n.k, n.freq);
       }
       scheduled = until;
@@ -282,7 +373,7 @@ export class Sfx {
     if (this.musicStart === null) return;
     const now = this.now() ?? this.musicStart;
     if (this.clock) {
-      for (const n of musicNotes(this.musicStart, now)) this.events.push({ name: "bell", t: n.t, intensity: n.k, freq: n.freq });
+      for (const n of musicNotes(this.song!, this.musicStart, now)) this.events.push({ name: "bell", t: n.t, intensity: n.k, freq: n.freq });
     } else {
       if (this.musicTimer) clearInterval(this.musicTimer);
       this.musicGain?.gain.setTargetAtTime(0, now, 0.15);
@@ -348,7 +439,7 @@ export class Sfx {
 
   play(name: SoundName, intensity = 1) {
     if (!this.enabled || this.volume <= 0) return;
-    if (this.christmas) name = CHRISTMAS[name] ?? name;
+    name = SOUND_MAPS[this.theme]?.[name] ?? name;
     const ctx = this.ctx;
     if (!this.clock && (!ctx || !this.master || ctx.state !== "running")) return;
     const now = this.clock ? this.clock() : ctx!.currentTime;

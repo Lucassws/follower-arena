@@ -32,10 +32,11 @@ describe("configuração da partida", () => {
     expect(readMatchSettings({})).toMatchObject({ speed: 1, obstacleCount: 6, labelThreshold: 250, sound: true });
   });
 
-  it("tema: a opção \"Tema\" liga o tema atual e fica guardada no snapshot", () => {
-    expect(matchSettingsFrom(settings({ visual_theme: "theme" })).theme).toBe("christmas");
+  it("tema: vale o tema do dia da partida e fica guardado no snapshot", () => {
+    expect(matchSettingsFrom(settings({ visual_theme: "theme" }), "2026-12-25").theme).toBe("christmas");
+    expect(matchSettingsFrom(settings({ visual_theme: "theme" }), "2027-01-03").theme).toBe("default");
     expect(matchSettingsFrom(settings({ visual_theme: "default" })).theme).toBe("default");
-    expect(readMatchSettings(JSON.parse(JSON.stringify(matchSettingsFrom(settings({ visual_theme: "theme" }))))).theme).toBe("christmas");
+    expect(readMatchSettings(JSON.parse(JSON.stringify(matchSettingsFrom(settings({ visual_theme: "theme" }), "2026-12-31")))).theme).toBe("newyear");
     expect(readMatchSettings({}).theme).toBe("default");
   });
 

@@ -22,7 +22,7 @@ export default async function LoginPage({
       <main className="grid min-h-dvh place-items-center px-4">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex justify-center">
-            <Logo christmas={theme === "christmas"} />
+            <Logo theme={theme} />
           </div>
           <Card className="p-6">
             <h1 className="text-lg font-semibold">Painel administrativo</h1>

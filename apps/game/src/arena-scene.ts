@@ -12,6 +12,17 @@ import {
 import { renderTemplate } from "@follower-arena/shared";
 import Phaser from "phaser";
 import { ATLAS_KEY, avatarColor, buildAvatarAtlas, hiResAvatar } from "./avatars";
+import {
+  createGlitter,
+  drawClock,
+  drawGoblet,
+  drawNewYearWall,
+  drawRocket,
+  drawSparkler,
+  firework,
+  paintNewYearBackdrop,
+  startBackgroundFireworks,
+} from "./newyear";
 import type { GameOptions } from "./options";
 import { showPodium } from "./podium";
 import type { Sfx } from "./sounds";
@@ -44,6 +55,12 @@ const BANNERS: Record<ArenaEventKind, { text: string; color: string; size: numbe
 const CHRISTMAS_BANNERS: Partial<typeof BANNERS> = {
   bomb: { text: "BOLA-BOMBA!", color: "#fca5a5", size: 96, sound: "beep" },
   heart: { text: "PRESENTE: VIDA EXTRA!", color: "#86efac", size: 78, sound: "reveal" },
+  spinner: { text: "NOVA RODA!", color: "#fde68a", size: 92, sound: "boing" },
+};
+
+const NEWYEAR_BANNERS: Partial<typeof BANNERS> = {
+  bomb: { text: "ROJÃO!", color: "#fde047", size: 100, sound: "beep" },
+  heart: { text: "TAÇA: VIDA EXTRA!", color: "#86efac", size: 84, sound: "reveal" },
   spinner: { text: "NOVA RODA!", color: "#fde68a", size: 92, sound: "boing" },
 };
 
@@ -152,7 +169,7 @@ export class ArenaScene extends Phaser.Scene {
         lifespan: { min: 250, max: 650 },
         scale: { start: 0.9, end: 0 },
         alpha: { start: 1, end: 0 },
-        blendMode: Phaser.BlendModes.ADD,
+        blendMode: this.pal.light ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD,
         emitting: false,
       })
       .setDepth(30);
@@ -162,13 +179,17 @@ export class ArenaScene extends Phaser.Scene {
         lifespan: 220,
         scale: { start: 0.45, end: 0 },
         tint: this.pal.sparks,
-        blendMode: Phaser.BlendModes.ADD,
+        blendMode: this.pal.light ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD,
         emitting: false,
       })
       .setDepth(30);
 
     this.createHud();
     if (this.pal.christmas) this.createSnow();
+    if (this.pal.newyear) {
+      createGlitter(this);
+      startBackgroundFireworks(this);
+    }
     this.drawWall();
     this.drawObstacles();
     this.startIntro();
@@ -209,7 +230,8 @@ export class ArenaScene extends Phaser.Scene {
     for (const [x, y, rad, color] of p.glows) {
       const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
       rg.addColorStop(0, color);
-      rg.addColorStop(1, "rgba(0,0,0,0)");
+      // No fundo claro, terminar em preto transparente deixaria o branco acinzentado
+      rg.addColorStop(1, p.light ? color.replace(/[\d.]+\)$/, "0)") : "rgba(0,0,0,0)");
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
     }
@@ -229,6 +251,7 @@ export class ArenaScene extends Phaser.Scene {
       ctx.stroke();
     }
     if (p.christmas) this.paintChristmasBackdrop(ctx);
+    if (p.newyear) paintNewYearBackdrop(ctx);
     bg.refresh();
     this.add.image(0, 0, "bg").setOrigin(0).setDepth(0);
   }
@@ -285,19 +308,19 @@ export class ArenaScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: "168px",
         fontStyle: "900",
-        color: "#ffffff",
-        stroke: this.pal.stroke,
+        color: this.pal.number,
+        stroke: this.pal.numberStroke,
         strokeThickness: 12,
       })
       .setOrigin(0.5)
       .setDepth(50);
     this.aliveLabel = this.add
-      .text(W / 2, 352, "NA ARENA", { fontFamily: FONT, fontSize: "40px", fontStyle: "800", color: "#ffffff" })
+      .text(W / 2, 352, "NA ARENA", { fontFamily: FONT, fontSize: "40px", fontStyle: "800", color: this.pal.ink })
       .setOrigin(0.5)
       .setLetterSpacing(8)
       .setDepth(50);
     this.elimText = this.add
-      .text(W / 2, 420, "0 eliminados", { fontFamily: FONT, fontSize: "34px", fontStyle: "700", color: "#fca5a5" })
+      .text(W / 2, 420, "0 eliminados", { fontFamily: FONT, fontSize: "34px", fontStyle: "700", color: this.pal.elim })
       .setOrigin(0.5)
       .setDepth(50);
     this.banner = this.add
@@ -325,15 +348,15 @@ export class ArenaScene extends Phaser.Scene {
       participantes: nf.format(this.sim.n),
       palavra: this.opts.keyword,
     });
-    const dim = this.add.rectangle(W / 2, WORLD.height / 2, W, WORLD.height, 0x05050d, 0.55).setDepth(80);
+    const dim = this.add.rectangle(W / 2, WORLD.height / 2, W, WORLD.height, ...this.pal.introDim).setDepth(80);
     const title = this.add
       .text(W / 2, 760, text, {
         fontFamily: FONT,
         fontSize: "92px",
         fontStyle: "900",
-        color: "#ffffff",
+        color: this.pal.ink,
         align: "center",
-        stroke: this.pal.strokeDark,
+        stroke: this.pal.introStroke,
         strokeThickness: 16,
         wordWrap: { width: W - 120 },
         lineSpacing: 6,
@@ -350,8 +373,8 @@ export class ArenaScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: "260px",
         fontStyle: "900",
-        color: "#ffffff",
-        stroke: this.pal.stroke,
+        color: this.pal.number,
+        stroke: this.pal.numberStroke,
         strokeThickness: 18,
       })
       .setOrigin(0.5)
@@ -563,7 +586,7 @@ export class ArenaScene extends Phaser.Scene {
     // Arena fechando: a parte de fora escurece
     if (R < R0 - 0.5) {
       const band = R0 - R + 14;
-      g.lineStyle(band, 0x05050d, 0.78).strokeCircle(cx, cy, R + band / 2);
+      g.lineStyle(band, ...this.pal.shrink).strokeCircle(cx, cy, R + band / 2);
       g.lineStyle(3, COLORS.danger, 0.35).strokeCircle(cx, cy, R0 + 4);
     }
 
@@ -583,6 +606,8 @@ export class ArenaScene extends Phaser.Scene {
         g.lineStyle(14, p.wall, 1).beginPath().arc(cx, cy, R + 7, a, Math.min(end, a + stripe)).strokePath();
       }
       g.lineStyle(3, 0xfde68a, 0.9).beginPath().arc(cx, cy, R - 1, start, end).strokePath();
+    } else if (p.newyear) {
+      drawNewYearWall(g, cx, cy, R, start, end, this.time.now);
     } else {
       g.lineStyle(14, p.wall, 0.9).beginPath().arc(cx, cy, R + 7, start, end).strokePath();
       g.lineStyle(4, p.wallInner, 1).beginPath().arc(cx, cy, R + 4, start, end).strokePath();
@@ -603,6 +628,10 @@ export class ArenaScene extends Phaser.Scene {
       if (o.kind === "bumper") {
         const flash = Math.max(0, 1 - (now - (this.bumperFlash.get(idx) ?? -1e9)) / 220);
         const r = o.radius * (1 + 0.18 * flash);
+        if (this.pal.newyear) {
+          drawClock(g, o.x, o.y, r, flash, now);
+          return;
+        }
         const b = this.pal.bumper;
         g.fillStyle(b.glow, 0.18 + 0.3 * flash).fillCircle(o.x, o.y, r + 16);
         g.fillStyle(b.fill, 1).fillCircle(o.x, o.y, r);
@@ -615,6 +644,8 @@ export class ArenaScene extends Phaser.Scene {
         }
       } else if (o.kind === "spike" && this.pal.christmas) {
         this.drawStar(g, o.x, o.y, o.radius, now);
+      } else if (o.kind === "spike" && this.pal.newyear) {
+        drawSparkler(g, o.x, o.y, o.radius, now);
       } else if (o.kind === "spike") {
         const pts: Phaser.Types.Math.Vector2Like[] = [];
         for (let k = 0; k < 16; k++) {
@@ -659,6 +690,8 @@ export class ArenaScene extends Phaser.Scene {
       const grow = Math.min(1, (tick - ev.startTick) / 20);
       if (ev.kind === "bomb" && this.pal.christmas) {
         this.drawOrnamentBomb(g, ev.x, ev.y, ev.radius, grow, left, now);
+      } else if (ev.kind === "bomb" && this.pal.newyear) {
+        drawRocket(g, ev.x, ev.y, ev.radius, grow, left, now);
       } else if (ev.kind === "bomb") {
         // Quanto menos tempo, mais rápido pisca
         const pulse = 0.5 + 0.5 * Math.sin(now * (0.012 + 0.03 * (1 - left)));
@@ -686,6 +719,8 @@ export class ArenaScene extends Phaser.Scene {
         g.lineStyle(3, COLORS.violetLight, fade).strokeCircle(ev.x, ev.y, 26 * fade);
       } else if (ev.kind === "heart" && this.pal.christmas) {
         this.drawGift(g, ev.x, ev.y, ev.radius * grow * Math.min(1, left * 8), now);
+      } else if (ev.kind === "heart" && this.pal.newyear) {
+        drawGoblet(g, ev.x, ev.y, ev.radius * grow * Math.min(1, left * 8), now);
       } else if (ev.kind === "heart") {
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
         const s = ev.radius * grow * (1 + 0.12 * pulse) * Math.min(1, left * 8);
@@ -795,12 +830,18 @@ export class ArenaScene extends Phaser.Scene {
             this.burst.particleTint = tint;
             this.burst.explode(n, ev.x, ev.y);
           }
+        } else if (this.pal.newyear) {
+          for (const [tint, n] of [[0xdc2626, 26], [0xd4a017, 30], [0x2563eb, 18]] as const) {
+            this.burst.particleTint = tint;
+            this.burst.explode(n, ev.x, ev.y);
+          }
+          firework(this, ev.x, ev.y, 190, 31);
         } else {
           this.burst.particleTint = 0xf97316;
           this.burst.explode(70, ev.x, ev.y);
         }
         this.cameras.main.shake(260, 0.012);
-        if (this.pal.christmas) this.cameras.main.flash(120, 255, 236, 200);
+        if (this.pal.christmas || this.pal.newyear) this.cameras.main.flash(120, 255, 236, 200);
         else this.cameras.main.flash(120, 255, 140, 60);
         this.sfx.play("boom", 1);
       } else if (ev.phase === "pickup" && ev.slot !== undefined) {
@@ -826,7 +867,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private showBanner(kind: ArenaEventKind) {
-    const b = (this.pal.christmas && CHRISTMAS_BANNERS[kind]) || BANNERS[kind];
+    const b = (this.pal.christmas && CHRISTMAS_BANNERS[kind]) || (this.pal.newyear && NEWYEAR_BANNERS[kind]) || BANNERS[kind];
     this.tweens.killTweensOf(this.banner);
     this.banner.setText(b.text).setColor(b.color).setFontSize(b.size).setAlpha(1).setScale(0.5);
     this.tweens.add({ targets: this.banner, scale: 1, duration: 280, ease: "Back.easeOut" });

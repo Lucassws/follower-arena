@@ -1,8 +1,14 @@
-export function Logo({ christmas = false }: { christmas?: boolean }) {
-  const [a, b, c] = christmas
-    ? ["#ef4444", "#22c55e", "#facc15"]
-    : ["#8b5cf6", "#3b82f6", "#a78bfa"];
-  const id = christmas ? "logo-g-natal" : "logo-g";
+import type { Theme } from "@follower-arena/shared";
+
+const COLORS: Record<Theme, [string, string, string]> = {
+  default: ["#8b5cf6", "#3b82f6", "#a78bfa"],
+  christmas: ["#ef4444", "#22c55e", "#facc15"],
+  newyear: ["#b8860b", "#e0a526", "#f3d06b"],
+};
+
+export function Logo({ theme = "default" }: { theme?: Theme }) {
+  const [a, b, c] = COLORS[theme];
+  const id = `logo-g-${theme}`;
   return (
     <div className="flex items-center gap-2.5">
       <svg viewBox="0 0 64 64" className="size-8 overflow-visible" aria-hidden>
@@ -23,7 +29,15 @@ export function Logo({ christmas = false }: { christmas?: boolean }) {
         <circle cx="25" cy="28" r="7" fill={a} />
         <circle cx="40" cy="27" r="6" fill={b} />
         <circle cx="33" cy="42" r="6.5" fill={c} />
-        {christmas && (
+        {theme === "newyear" && (
+          // Chapeuzinho de festa no anel
+          <g transform="translate(40 8) rotate(24)">
+            <path d="M-10 0 L10 0 L0 -22 Z" fill="#fff" stroke="#8a5a00" strokeWidth="2" />
+            <path d="M-7 -6 L4 -13 L6 -9 L-9 -1 Z" fill="#d4a017" />
+            <circle cy="-22" r="4" fill="#d4a017" />
+          </g>
+        )}
+        {theme === "christmas" && (
           // Gorrinho de Natal no anel
           <g transform="translate(22 -6) rotate(18)">
             <path

@@ -6,13 +6,13 @@
  *       grava no banco e gera o vídeo
  *   npm run render -- <match_id>
  *       gera (ou refaz) o vídeo de uma partida já calculada
- *   npm run demo -- [--n 300] [--seed 42] [--out demo.mp4] [--fps 30] [--theme natal]
+ *   npm run demo -- [--n 300] [--seed 42] [--out demo.mp4] [--fps 30] [--theme natal|anonovo]
  *       vídeo de teste com participantes fictícios, sem banco
  */
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { outcomeFingerprint, prepareRoster, simulateMatch } from "@follower-arena/game-engine";
-import { fakePeople, generateSeed, isPlatformId } from "@follower-arena/shared";
+import { fakePeople, generateSeed, isPlatformId, parseTheme } from "@follower-arena/shared";
 import { loadRootEnv, VIDEO_OVERHEAD_SECONDS } from "./config";
 import { renderMatchVideo } from "./render/renderer";
 
@@ -61,7 +61,7 @@ async function demo() {
       introText: "HOJE: {participantes} SEGUIDORES NA ARENA!",
       championText: "PARABÉNS AO CAMPEÃO!",
       outroText: "Quer participar da próxima batalha? Comente {palavra} no nosso último post!",
-      theme: values.theme === "natal" || values.theme === "christmas" ? "christmas" : "default",
+      theme: parseTheme({ natal: "christmas", anonovo: "newyear" }[values.theme ?? ""] ?? values.theme),
     },
     outFile,
     fps: Number(values.fps),

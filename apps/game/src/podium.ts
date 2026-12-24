@@ -1,5 +1,6 @@
 import { WORLD, type EngineParticipant } from "@follower-arena/game-engine";
 import Phaser from "phaser";
+import { firework, NEW_YEAR, partyHat } from "./newyear";
 import type { Sfx } from "./sounds";
 import { COLORS, FONT, MEDALS, PALETTES, type Palette } from "./theme";
 
@@ -93,7 +94,7 @@ function avatarBlock(
 ): Phaser.GameObjects.Container {
   const m = MEDALS[place]!;
   const c = scene.add.container(x, y);
-  const glow = scene.add.circle(0, 0, size * 0.62, m.color, 0.18).setBlendMode(Phaser.BlendModes.ADD);
+  const glow = scene.add.circle(0, 0, size * 0.62, m.color, 0.18).setBlendMode(pal.light ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
   const ring = scene.add.circle(0, 0, size / 2 + size * 0.05, m.color, 1);
   const img = scene.add.image(0, 0, entry.texture).setDisplaySize(size, size);
   const name = scene.add
@@ -101,8 +102,8 @@ function avatarBlock(
       fontFamily: FONT,
       fontSize: `${Math.round(Math.max(34, size * 0.15))}px`,
       fontStyle: "800",
-      color: m.css,
-      stroke: "#000000",
+      color: pal.light ? pal.ink : m.css,
+      stroke: pal.light ? "#ffffff" : "#000000",
       strokeThickness: 8,
     })
     .setOrigin(0.5);
@@ -111,7 +112,7 @@ function avatarBlock(
       fontFamily: FONT,
       fontSize: `${Math.round(Math.max(24, size * 0.085))}px`,
       fontStyle: "700",
-      color: "#ffffff",
+      color: pal.ink,
     })
     .setOrigin(0.5)
     .setAlpha(0.8);
@@ -132,9 +133,9 @@ export function showPodium(
 ) {
   const W = WORLD.width;
   const layer = scene.add.container(0, 0).setDepth(100);
-  const dim = scene.add.rectangle(W / 2, WORLD.height / 2, W, WORLD.height, pal.christmas ? 0x1f050b : 0x05050d, 0).setOrigin(0.5);
+  const dim = scene.add.rectangle(W / 2, WORLD.height / 2, W, WORLD.height, pal.podiumDim[0], 0).setOrigin(0.5);
   layer.add(dim);
-  scene.tweens.add({ targets: dim, fillAlpha: 0.88, duration: 600 });
+  scene.tweens.add({ targets: dim, fillAlpha: pal.podiumDim[1], duration: 600 });
 
   const spots = [
     { x: W / 2, y: 830, size: 400 },
@@ -157,15 +158,18 @@ export function showPodium(
         // Natal: gorro encaixado na cabeça do campeão (levemente inclinado); senão, a coroa flutuando
         const cr = pal.christmas
           ? santaHat(scene, s.x - 8, s.y - s.size / 2 + 26, 236).setScale(0).setAngle(-14)
-          : crown(scene, s.x, s.y - s.size / 2 - 70, 190).setScale(0).setAngle(-12);
+          : pal.newyear
+            ? partyHat(scene, s.x, s.y - s.size / 2 + 22, 170).setScale(0).setAngle(-14)
+            : crown(scene, s.x, s.y - s.size / 2 - 70, 190).setScale(0).setAngle(-12);
         layer.add(cr);
-        scene.tweens.add({ targets: cr, scale: 1, angle: pal.christmas ? -8 : 0, duration: 700, delay: 250, ease: "Back.easeOut" });
-        if (pal.christmas) {
+        scene.tweens.add({ targets: cr, scale: 1, angle: pal.christmas || pal.newyear ? -8 : 0, duration: 700, delay: 250, ease: "Back.easeOut" });
+        if (pal.christmas || pal.newyear) {
           scene.tweens.add({ targets: cr, angle: -3, duration: 1300, delay: 950, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
         } else {
           scene.tweens.add({ targets: cr, y: cr.y - 14, duration: 1100, delay: 950, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
         }
         confetti(scene, layer, pal);
+        if (pal.newyear) newYearParty(scene, layer);
       }
     });
     delay += place === 0 ? 0 : 1100;
@@ -176,7 +180,7 @@ export function showPodium(
       fontFamily: FONT,
       fontSize: "82px",
       fontStyle: "900",
-      color: "#ffffff",
+      color: pal.ink,
       align: "center",
       stroke: pal.strokeDark,
       strokeThickness: 14,
@@ -192,7 +196,7 @@ export function showPodium(
       fontFamily: FONT,
       fontSize: "46px",
       fontStyle: "800",
-      color: "#ffffff",
+      color: pal.ink,
       align: "center",
       wordWrap: { width: W - 140 },
       lineSpacing: 8,
@@ -211,6 +215,39 @@ export function showPodium(
   layer.add([outro, handle]);
   scene.tweens.add({ targets: [outro, handle], alpha: 1, duration: 700, delay: delay + 1600 });
   scene.time.delayedCall(delay + 5500, () => onDone?.());
+}
+
+/** Ano Novo: "FELIZ 2027!" e fogos em volta do pódio. */
+function newYearParty(scene: Phaser.Scene, layer: Phaser.GameObjects.Container) {
+  const text = scene.add
+    .text(WORLD.width / 2, 130, `FELIZ ${NEW_YEAR}!`, {
+      fontFamily: FONT,
+      fontSize: "120px",
+      fontStyle: "900",
+      color: "#d4a017",
+      stroke: "#6b4500",
+      strokeThickness: 10,
+    })
+    .setOrigin(0.5)
+    .setScale(0);
+  layer.add(text);
+  scene.tweens.add({ targets: text, scale: 1, duration: 600, delay: 300, ease: "Back.easeOut" });
+  const spots = [
+    [150, 560],
+    [930, 520],
+    [140, 960],
+    [940, 940],
+    [540, 1500],
+  ] as const;
+  // Na camada logo acima do véu: os fogos ficam atrás das fotos e dos textos
+  const back = scene.add.container(0, 0);
+  layer.addAt(back, 1);
+  for (let k = 0; k < 16; k++) {
+    const [x, y] = spots[k % spots.length]!;
+    scene.time.delayedCall(k * 420, () =>
+      firework(scene, x + Phaser.Math.Between(-50, 50), y + Phaser.Math.Between(-50, 50), Phaser.Math.Between(130, 200), 0, back),
+    );
+  }
 }
 
 function confetti(scene: Phaser.Scene, layer: Phaser.GameObjects.Container, pal: Palette) {

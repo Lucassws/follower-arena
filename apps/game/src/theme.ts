@@ -1,3 +1,5 @@
+import type { Theme } from "@follower-arena/shared";
+
 export const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
 
 export const COLORS = {
@@ -33,11 +35,25 @@ export function hpColor(hp: number): number {
   return 0xef4444;
 }
 
-export type ThemeName = "default" | "christmas";
+export type ThemeName = Theme;
 
 /** Cores e enfeites que mudam com o tema (só o visual: a física é a mesma). */
 export interface Palette {
   christmas: boolean;
+  newyear: boolean;
+  /** Fundo claro: brilho "somado" some no branco, então as faíscas usam cor normal. */
+  light: boolean;
+  /** Textos sobre o fundo: cor, contorno, número grande, eliminados. */
+  ink: string;
+  number: string;
+  numberStroke: string;
+  elim: string;
+  /** Véu atrás dos textos da introdução e do pódio. */
+  introDim: [number, number];
+  podiumDim: [number, number];
+  introStroke: string;
+  /** Faixa escura quando a arena fecha. */
+  shrink: [number, number];
   bgStops: [string, string, string];
   glows: readonly (readonly [number, number, number, string])[];
   floor: [string, string];
@@ -61,6 +77,16 @@ export interface Palette {
 export const PALETTES: Record<ThemeName, Palette> = {
   default: {
     christmas: false,
+    newyear: false,
+    light: false,
+    ink: "#ffffff",
+    number: "#ffffff",
+    numberStroke: "#6d28d9",
+    elim: "#fca5a5",
+    introDim: [0x05050d, 0.55],
+    podiumDim: [0x05050d, 0.88],
+    introStroke: "#4c1d95",
+    shrink: [0x05050d, 0.78],
     bgStops: ["#120a2e", "#07071a", "#0a1330"],
     glows: [
       [100, 150, 700, "rgba(139,92,246,0.22)"],
@@ -85,6 +111,16 @@ export const PALETTES: Record<ThemeName, Palette> = {
   },
   christmas: {
     christmas: true,
+    newyear: false,
+    light: false,
+    ink: "#ffffff",
+    number: "#ffffff",
+    numberStroke: "#b91c1c",
+    elim: "#fca5a5",
+    introDim: [0x05050d, 0.55],
+    podiumDim: [0x1f050b, 0.88],
+    introStroke: "#7f1d1d",
+    shrink: [0x05050d, 0.78],
     bgStops: ["#4a0b14", "#22050b", "#0b2416"],
     glows: [
       [120, 160, 760, "rgba(239,68,68,0.32)"],
@@ -107,5 +143,39 @@ export const PALETTES: Record<ThemeName, Palette> = {
     spinner: { glow: 0xef4444, bar: 0xffffff, stripe: 0xdc2626 },
     confetti: [0xdc2626, 0x16a34a, 0xfacc15, 0xffffff, 0xef4444, 0x4ade80],
     ribbons: [0xb91c1c, 0x15803d],
+  },
+  newyear: {
+    christmas: false,
+    newyear: true,
+    light: true,
+    ink: "#6b4500",
+    number: "#b07a00",
+    numberStroke: "#ffffff",
+    elim: "#b91c1c",
+    introDim: [0xfffaf0, 0.8],
+    podiumDim: [0xfffaf0, 0.94],
+    introStroke: "#ffffff",
+    shrink: [0xf0dfb0, 0.88],
+    bgStops: ["#ffffff", "#fffdf8", "#fdf3d9"],
+    glows: [
+      [120, 160, 760, "rgba(250,204,21,0.16)"],
+      [980, 1880, 820, "rgba(250,204,21,0.18)"],
+    ],
+    floor: ["#ffffff", "#fdf7e6"],
+    floorLines: "rgba(180,130,20,0.20)",
+    wall: 0xd4a017,
+    wallGlow: 0xd4a017,
+    wallInner: 0xfff3c4,
+    gapCap: 0xdc2626,
+    title: "#8a5a00",
+    stroke: "#8a5a00",
+    strokeDark: "#ffffff",
+    accentCss: "#8a5a00",
+    flash: [255, 226, 130],
+    sparks: 0xd97706,
+    bumper: { glow: 0xd4a017, fill: 0xd4a017, line: 0x8a5a00, core: 0xffffff },
+    spinner: { glow: 0xd4a017, bar: 0xb8860b, stripe: 0xfff3c4 },
+    confetti: [0xd4a017, 0xf3d06b, 0xb8860b, 0xe11d48, 0x2563eb, 0x059669],
+    ribbons: [0xb8860b, 0xdc2626],
   },
 };

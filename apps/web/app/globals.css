@@ -70,6 +70,55 @@ body {
   background-attachment: fixed;
 }
 
+/* ---------------------------------------------------------------------------
+   Tema de Ano Novo: branco e dourado. É o único tema CLARO, então os tons claros do Tailwind usados em
+   textos (300, 200, white) viram tons escuros aqui.
+   --------------------------------------------------------------------------- */
+.theme-newyear {
+  color-scheme: light;
+  --color-white: #4a3200;
+  --color-violet-300: #855700;
+  --color-violet-400: #a87400;
+  --color-violet-500: #d4a017;
+  --color-violet-900: #c9a13b;
+  --color-violet-950: #fff8e3;
+  --color-blue-300: #855700;
+  --color-blue-400: #c68a00;
+  --color-blue-500: #e9b93a;
+  --color-blue-950: #f5dfa6;
+  --color-fuchsia-200: #9d174d;
+  --color-rose-200: #9f1239;
+  --color-rose-300: #be123c;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-amber-200: #854d0e;
+  --color-amber-300: #92400e;
+  --color-brand-violet: #f6d365;
+  --color-brand-blue: #e3ad2f;
+  --color-page: #fffcf5;
+  --color-surface: #ffffff;
+  --color-surface-2: #fdf6e4;
+  --color-line: rgb(138 90 0 / 0.2);
+  --color-ink: #3b2a0a;
+  --color-ink-2: #6b5526;
+  --color-ink-3: #7d6737;
+
+  position: relative;
+  min-height: 100dvh;
+  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(250 204 21 / 0.28), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(212 160 23 / 0.2), transparent 60%),
+    radial-gradient(900px 500px at 50% 110%, rgb(212 160 23 / 0.18), transparent 60%),
+    var(--color-page);
+  background-attachment: fixed;
+}
+/* Papel picado dourado no lugar da neve */
+.theme-newyear .snow {
+  filter: brightness(0) saturate(100%) invert(62%) sepia(75%) saturate(560%) hue-rotate(5deg);
+  opacity: 0.75;
+}
+
 /* Neve: duas camadas de flocos (pontinhos) descendo devagar, sem bloquear cliques */
 .snow {
   pointer-events: none;

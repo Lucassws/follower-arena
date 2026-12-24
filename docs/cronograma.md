@@ -6,29 +6,47 @@ comentários mostram o que o público mais curte.
 
 ## Dezembro: aproveitar as festas
 
-| Semana | Atualização | O que muda para quem joga |
+| Quando | Atualização | O que muda para quem joga |
 |---|---|---|
-| 15–21/12 | **2.1 Arena de Natal** ✅ pronta | Neve caindo, fundo vermelho, parede de bengala, estrela no lugar do espinho, gorro de Papai Noel no campeão, presente que devolve vida (no lugar do coração), bola de árvore explosiva, Jingle Bells. Ranking e painel também. Liga e desliga nas Configurações. |
-| 22–28/12 | **2.2 Página do jogador** | `/ranking/@seu_usuario`: todas as partidas da pessoa, melhor posição, vitórias e sequência. Botão "compartilhar" com uma imagem pronta ("Fiquei em 12º de 3.500!"). |
-| 29/12–04/01 | **2.3 Ano Novo + Retrospectiva** | Fogos no pódio. Post e página "Retrospectiva 2026": maiores campeões, maior partida, quem durou mais. |
+| até 25/12 | **2.1 Arena de Natal** ✅ no ar | Neve, gorro no campeão, presente, bola-bomba, Jingle Bells. |
+| 26/12 a 02/01 | **2.2 Arena de Ano Novo** ✅ pronta | Branco e dourado no jogo, no ranking e no painel: fogos, rojão, taça, relógio, chapéu de festa e a música da virada. Entra e sai sozinha pela data. |
 
 ## Janeiro: motivos para voltar todo dia
 
-| Semana | Atualização | O que muda para quem joga |
+| Quando | Atualização | O que muda para quem joga |
 |---|---|---|
-| 05–11/01 | **2.4 Temporadas** | Pontos por partida (1º = 10, 2º = 7, 3º = 5, top 10 = 1). Ranking do mês na página. No fim do mês, o campeão da temporada ganha destaque. |
-| 12–18/01 | **2.5 Novos eventos** | Raio (atordoa), portal (teletransporta), terremoto (sacode tudo), escudo (um toque de proteção). |
-| 19–25/01 | **2.6 Marcas dos veteranos** | Quem já venceu entra com coroa pequena; 🔥 para quem está em sequência de pódios. Dá identidade e rivalidade. |
-| 26/01–01/02 | **2.7 Batalha dos Campeões** | Último dia do mês: partida especial só com quem venceu no mês. Vídeo e post próprios. |
+| 04 a 10/01 | **2.3 Batalha da Semana** | Todo domingo, partida especial com quem subiu ao pódio na semana (top 3 de cada dia, até 21 pessoas). A primeira é em 10/01. |
+| 11 a 17/01 | **2.4 XP e níveis** | Cada partida dá XP, e o nível aparece no ranking. Não muda a força de ninguém. |
+| 18 a 24/01 | **2.5 Página do jogador** | `/ranking/@seu_usuario`: partidas, melhor posição, vitórias, XP e nível. |
+| 31/01 | **2.6 Batalha do Mês** | Os vencedores de janeiro disputam o título do mês. Neste domingo ela entra no lugar da Batalha da Semana. |
 
-## Fevereiro em diante: dar escala e tirar trabalho manual
+## Fevereiro: lojinha
 
-| Atualização | O que é |
+| Etapa | O que é |
 |---|---|
-| **Arenas da semana** | Um formato por dia: "segunda tranquila" (poucos eventos), "sexta do caos" (muitos eventos), arena com duas aberturas, arena em forma de hexágono. |
-| **Imagem de prévia do link** | Quando alguém manda o link do ranking no WhatsApp/Instagram, aparece uma imagem com o pódio do dia. |
-| **Estatísticas da partida** | Na página: quem durou mais, maior sequência de batidas, nocautes do dia. |
-| **Postar o Reels sozinho** | O worker publica o vídeo e a legenda no Instagram pela API oficial. Precisa de uma nova permissão da Meta (`instagram_business_content_publish`) e de outra revisão do app. |
+| **2.7 Cosméticos** | Cor do nome, borda da foto, rastro da bolinha e música de vitória. Alguns são liberados por nível, outros são vendidos. Só visual e som: na arena principal, nada comprado muda o resultado. |
+| **2.8 Lojinha** | Começa com poucos itens e pagamento conferido à mão. Automatizar só depois das primeiras vendas. |
+
+Músicas de vitória: usar só músicas próprias ou com licença. Música famosa pode derrubar o vídeo.
+
+## Março: Arena Extra (teste)
+
+Partida em outro horário, onde itens podem ajudar a sobreviver mais. Regras:
+
+- vídeo, ranking e título separados da arena principal;
+- aviso claro de que há itens com vantagem;
+- sem prêmio em dinheiro ou de valor, e sem caixa-surpresa;
+- vantagem pequena e com limite por pessoa;
+- os mesmos itens também podem ser ganhos jogando.
+
+## Depois
+
+- **Conta nova com batalha de armas:** outro perfil, outro jogo, controlado pelo mesmo painel. A @follower.arena1
+  continua com a arena de sempre.
+- **Novos eventos:** raio, portal, terremoto e escudo.
+- **Retrospectiva:** maiores campeões e maior partida do ano.
+- **Imagem de prévia do link** do ranking e **estatísticas da partida**.
+- **Postar o Reels sozinho** pela API oficial (precisa de nova permissão e revisão da Meta).
 
 ## Melhorias do painel (fazer quando der)
 
@@ -42,5 +60,5 @@ comentários mostram o que o público mais curte.
 - Mudanças no **motor do jogo** mudam o resultado das partidas novas, nunca das antigas: cada partida guarda a
   versão do motor. Subir a versão (2.1, 2.2...) a cada mudança no motor.
 - Testar cada novidade com **Rodar partida de teste** antes de valer para a partida do dia.
-- Temas de data (Natal, Ano Novo...) usam a opção **Tema** das Configurações: só existe um tema no código por
-  vez, e o novo substitui o anterior. **Normal** volta tudo ao visual de sempre sem mexer no código.
+- Temas de data (Natal, Ano Novo...) usam a opção **Tema da época** das Configurações e trocam sozinhos pela
+  agenda no código. **Normal** desliga qualquer tema.
