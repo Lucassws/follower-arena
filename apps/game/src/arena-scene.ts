@@ -254,6 +254,17 @@ export class ArenaScene extends Phaser.Scene {
     if (p.newyear) paintNewYearBackdrop(ctx);
     bg.refresh();
     this.add.image(0, 0, "bg").setOrigin(0).setDepth(0);
+    if (p.newyear) {
+      // Cópia do piso por cima do papel picado e dos fogos: dentro da arena só ficam as fotos
+      const top = this.textures.createCanvas("floor", R * 2, R * 2)!;
+      const c = top.getContext();
+      c.beginPath();
+      c.arc(R, R, R, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(bg.getCanvas(), R - cx, R - cy);
+      top.refresh();
+      this.add.image(cx - R, cy - R, "floor").setOrigin(0).setDepth(4.5);
+    }
   }
 
   /** Multidão: textura onde cada bolinha é um pontinho colorido. */
@@ -586,7 +597,8 @@ export class ArenaScene extends Phaser.Scene {
     // Arena fechando: a parte de fora escurece
     if (R < R0 - 0.5) {
       const band = R0 - R + 14;
-      g.lineStyle(band, ...this.pal.shrink).strokeCircle(cx, cy, R + band / 2);
+      // Na faixa opaca (fundo claro), passa um pouco da volta completa para não sobrar emenda
+      g.lineStyle(band, ...this.pal.shrink).beginPath().arc(cx, cy, R + band / 2, 0, Math.PI * 2, false, this.pal.light ? 0.03 : 0).strokePath();
       g.lineStyle(3, COLORS.danger, 0.35).strokeCircle(cx, cy, R0 + 4);
     }
 

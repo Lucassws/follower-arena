@@ -11,6 +11,39 @@ comentários mostram o que o público mais curte.
 | até 25/12 | **2.1 Arena de Natal** ✅ no ar | Neve, gorro no campeão, presente, bola-bomba, Jingle Bells. |
 | 26/12 a 02/01 | **2.2 Arena de Ano Novo** ✅ pronta | Branco e dourado no jogo, no ranking e no painel: fogos, rojão, taça, relógio, chapéu de festa e a música da virada. Entra e sai sozinha pela data. |
 
+### Comandos no direct (aprovado, fazer durante a Arena de Ano Novo)
+
+| Comando | O que a pessoa recebe | Quando |
+|---|---|---|
+| **AJUDA** | Lista de comandos | Ano Novo |
+| **RANKING** | Posição dela e link do ranking | Ano Novo |
+| **RESULTADO** | Lugar dela na última partida e quem ganhou | Ano Novo |
+| **STATUS** | Se está confirmada na próxima batalha e o horário | Ano Novo |
+| **FOTO** | Atualiza a foto da bolinha | Ano Novo |
+| **USUARIO** | Atualiza o @ e o nome de quem mudou no Instagram | Ano Novo |
+| **XP** e **PERFIL** | XP, nível e link da página do jogador | com a 2.4 e a 2.5 |
+| **LOJA** e **ITENS** | Link pessoal da loja e itens que já tem | com a 2.8 |
+
+Regras:
+
+- só vale a palavra sozinha na mensagem (com ou sem acento, aceitando letras repetidas); o resto é conversa;
+- quem tem inscrição em aberto é confirmado primeiro, seja qual for a palavra;
+- quem saiu (SAIR) não recebe resposta;
+- FOTO e USUARIO leem o mesmo perfil da Meta: cada um atualiza foto e @ juntos. Se a Meta não entregar o perfil
+  (#9010), o pedido vai para **Atualizações pendentes** (abaixo);
+- incluir "Mande AJUDA para ver os comandos" na mensagem de confirmação e fazer um post de divulgação.
+
+**Atualizações pendentes (painel, junto com FOTO e USUARIO):**
+
+- a pessoa recebe: "Vamos atualizar seus dados manualmente em até 1 dia útil e avisamos você por aqui";
+- contador no menu do painel e aviso no Telegram quando entra um pedido novo; um pedido aberto por pessoa;
+- também entra na lista quem se inscreveu sem foto por causa do #9010;
+- na tela: @ atual, o que foi pedido, há quanto tempo, campo para o @ novo, envio da foto e botão "Salvar e avisar";
+- ao salvar: atualiza o participante (vitórias e histórico continuam), fecha o pedido e avisa no direct;
+- a API só deixa avisar até 24 h depois da última mensagem da pessoa. Mostrar o tempo que resta; se passou, salvar
+  mesmo assim e oferecer "Copiar mensagem" para enviar à mão pelo Instagram;
+- a reverificação semanal não pode apagar o que foi ajustado à mão quando a Meta não entrega o perfil.
+
 ## Janeiro: motivos para voltar todo dia
 
 | Quando | Atualização | O que muda para quem joga |
@@ -25,7 +58,7 @@ comentários mostram o que o público mais curte.
 | Etapa | O que é |
 |---|---|
 | **2.7 Cosméticos** | Cor do nome, borda da foto, rastro da bolinha e música de vitória. Alguns são liberados por nível, outros são vendidos. Só visual e som: na arena principal, nada comprado muda o resultado. |
-| **2.8 Lojinha** | Começa com poucos itens e pagamento conferido à mão. Automatizar só depois das primeiras vendas. |
+| **2.8 Lojinha** | Começa com 3 a 5 itens. Pix e cartão pelo Mercado Pago (Checkout Pro). A pessoa manda LOJA no direct e recebe um link pessoal, que já identifica o @ (sem login). Antes: plano pago da Vercel, regra de reembolso e aviso para menores. |
 
 Músicas de vitória: usar só músicas próprias ou com licença. Música famosa pode derrubar o vídeo.
 

@@ -23,8 +23,8 @@ export function paintNewYearBackdrop(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = "middle";
   ctx.font = `900 330px ${FONT}`;
   const ink = ctx.createLinearGradient(0, cy - 150, 0, cy + 150);
-  ink.addColorStop(0, "rgba(234,190,70,0.42)");
-  ink.addColorStop(1, "rgba(190,130,20,0.26)");
+  ink.addColorStop(0, "rgba(243,208,107,0.24)");
+  ink.addColorStop(1, "rgba(212,160,23,0.13)");
   ctx.fillStyle = ink;
   ctx.fillText(NEW_YEAR, cx, cy + 10);
   ctx.restore();

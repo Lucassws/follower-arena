@@ -155,14 +155,15 @@ export const PALETTES: Record<ThemeName, Palette> = {
     introDim: [0xfffaf0, 0.8],
     podiumDim: [0xfffaf0, 0.94],
     introStroke: "#ffffff",
-    shrink: [0xf0dfb0, 0.88],
+    shrink: [0xf5e6bd, 1],
     bgStops: ["#ffffff", "#fffdf8", "#fdf3d9"],
     glows: [
       [120, 160, 760, "rgba(250,204,21,0.16)"],
       [980, 1880, 820, "rgba(250,204,21,0.18)"],
     ],
-    floor: ["#ffffff", "#fdf7e6"],
-    floorLines: "rgba(180,130,20,0.20)",
+    // Piso escuro (só o círculo): no branco, as fotos claras sumiam
+    floor: ["#4a3416", "#2a1c0a"],
+    floorLines: "rgba(243,208,107,0.16)",
     wall: 0xd4a017,
     wallGlow: 0xd4a017,
     wallInner: 0xfff3c4,
