@@ -32,7 +32,7 @@ import { dailyJobKey, dueDailyMatch } from "./scheduler";
 loadRootEnv();
 
 const errMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 const POLL_MS = 5_000;
 const SCHEDULE_MS = 60_000;
 const HEARTBEAT_MS = 30_000;
@@ -102,13 +102,16 @@ async function schedule() {
   }
 }
 
-async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }> {
+/** `existed`: a partida já estava pronta antes desta tarefa (ex.: rodada à mão mais cedo). */
+async function runJob(job: JobRow): Promise<{ matchId?: string; existed?: boolean }> {
   const payload = (job.payload ?? {}) as Record<string, unknown>;
   const onProgress = ({ seconds }: { seconds: number }) => {
     activity = `Gerando vídeo (${Math.round(seconds)}s gravados)`;
   };
-  const rememberMatch = async (match: { id: string }) => {
-    if (job.match_id === match.id) return;
+  let existed = false;
+  const rememberMatch = async (match: { id: string; status: string }) => {
+    if (job.match_id === match.id) return; // tarefa retomada: a partida é dela mesma
+    existed = match.status === "completed";
     job.match_id = match.id;
     await db.from("jobs").update({ match_id: match.id }).eq("id", job.id);
   };
@@ -120,7 +123,7 @@ async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }
         { accountId: job.social_account_id },
         { date: String(payload.date), kind: "daily", matchId: job.match_id ?? undefined, onMatch: rememberMatch, onProgress, db },
       );
-      return { matchId: m.id };
+      return { matchId: m.id, existed };
     }
     case "manual_match": {
       const mode = payload.mode === "test" || payload.mode === "daily" ? payload.mode : "manual";
@@ -141,7 +144,7 @@ async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }
         { accountId: job.social_account_id },
         { kind: mode, date, matchId: keep, onMatch: rememberMatch, onProgress, db },
       );
-      return { matchId: m.id };
+      return { matchId: m.id, existed };
     }
     case "render_video": {
       if (!job.match_id) throw new Error("Tarefa de vídeo sem partida");
@@ -179,10 +182,12 @@ async function processJob(job: JobRow) {
   let ok = false;
   let failure = "";
   let matchId: string | undefined;
+  let existed: boolean | undefined;
   try {
-    ({ matchId } = await runJob(job));
+    ({ matchId, existed } = await runJob(job));
     // Antes de finalizar a tarefa: se o worker cair aqui, ela é retomada e o post não se perde
-    if (matchId && job.kind !== "publish_instagram") {
+    // Partida que já estava pronta não é postada nem avisada de novo: isso já foi feito (ou não era para ser)
+    if (matchId && !existed && job.kind !== "publish_instagram") {
       await enqueuePublish(db, matchId).catch(async (err) => {
         // A partida está pronta: problema no post não pode virar falha da partida
         await log("error", `Não foi possível preparar o post do Instagram: ${errMessage(err)}`, job.social_account_id, matchId);
@@ -209,8 +214,8 @@ async function processJob(job: JobRow) {
   activity = "Aguardando";
 
   if (ok) {
-    await log("info", `${label} concluída`, job.social_account_id, matchId);
-    if (job.kind !== "publish_instagram" && matchId && notifyOnSuccess() && notifyChannels().length) await notifySuccess(matchId);
+    await log("info", existed ? `${label}: já estava pronta, nada a fazer` : `${label} concluída`, job.social_account_id, matchId);
+    if (job.kind !== "publish_instagram" && !existed && matchId && notifyOnSuccess() && notifyChannels().length) await notifySuccess(matchId);
   } else if (status === "failed") {
     await log("error", `${label} falhou de vez após ${job.attempts} tentativas: ${failure}`, job.social_account_id, matchId);
     if (job.kind === "publish_instagram") {

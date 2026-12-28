@@ -309,11 +309,12 @@ Telegram, segure o dedo nela → Copiar. O texto fica em `apps/worker/src/captio
 ## Postar no Instagram sozinho
 
 Com **Configurações → Agendamento → Postar no Instagram sozinho** ligado, o vídeo da **partida do dia** sai como Reel
-assim que fica pronto, com a mesma legenda do Telegram. A capa é a abertura do vídeo (não entrega o campeão).
+assim que fica pronto, com a mesma legenda do Telegram. A capa é o pódio (0,3 s antes do fim).
 
 - Precisa da permissão `instagram_content_publish`: passo a passo em
   [docs/instagram-meta.md](docs/instagram-meta.md#postar-reels-sozinho). O cartão da conexão mostra "Postar Reels: Liberado".
-- Partida de teste, extra ou vídeo antigo refeito **nunca** são postados.
+- Partida de teste, extra ou vídeo antigo refeito **nunca** são postados. Partida do dia que já estava pronta quando
+  chega o horário também não.
 - **No máximo um post por dia** (tabela `instagram_posts`): rodar a partida do dia de novo não posta outra vez.
 - Se falhar, tenta de novo em 1, 5 e 25 min. Se desistir (ou faltar a permissão), chega um aviso para postar à mão.
 - Código: `packages/instagram/src/publish.ts` e `apps/worker/src/publish.ts`. Migration 16.

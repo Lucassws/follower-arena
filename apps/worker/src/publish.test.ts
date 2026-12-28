@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { shouldPublish } from "./publish";
+import { coverOffset, shouldPublish } from "./publish";
 
 const now = new Date("2026-12-28T00:20:00Z"); // 27/12, 21:20 em São Paulo
 const on = { auto_publish: true, timezone: "America/Sao_Paulo" };
 const daily = { kind: "daily", status: "completed", match_date: "2026-12-27" } as const;
+
+it("capa: o pódio, 0,3 s antes do fim do vídeo", () => {
+  expect(coverOffset(58_600)).toBe(58_300);
+  expect(coverOffset(null)).toBeUndefined();
+});
 
 describe("o que é postado no Instagram", () => {
   it("só a partida do dia pronta, com a opção ligada", () => {

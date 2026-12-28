@@ -12,8 +12,12 @@ import { InstagramApiError, publishApi, publishReel } from "@follower-arena/inst
 import { localDate } from "@follower-arena/shared";
 import { buildCaption } from "./caption";
 
-/** Capa do Reel: a abertura ("HOJE: N SEGUIDORES NA ARENA!"), sem entregar o campeão. */
-const COVER_MS = 1000;
+/**
+ * Capa do Reel: o pódio completo, 0,3 s antes do fim. Ele fica parado nos últimos ~5 s do vídeo, e no
+ * finalzinho o texto já apareceu e sobra pouco confete na frente das fotos.
+ */
+export const coverOffset = (durationMs: number | null): number | undefined =>
+  durationMs ? Math.max(0, durationMs - 300) : undefined;
 /** Tentativas: na hora, depois de 1, 5 e 25 min. */
 const MAX_ATTEMPTS = 4;
 
@@ -126,7 +130,7 @@ export async function publishMatch(db: ServiceClient, job: Pick<JobRow, "match_i
       containerId: old?.container_id,
       reuseContainer: old?.match_id === m.id,
       source: async () => {
-        const { data: video } = await db.from("render_jobs").select("video_path").eq("match_id", m.id).eq("status", "completed").maybeSingle();
+        const { data: video } = await db.from("render_jobs").select("video_path, duration_ms").eq("match_id", m.id).eq("status", "completed").maybeSingle();
         if (!video?.video_path) throw new FatalPublishError("O vídeo da partida não foi encontrado");
         const { data: link, error: lErr } = await db.storage.from(VIDEOS_BUCKET).createSignedUrl(video.video_path, 2 * 3600);
         if (lErr || !link) throw new Error(`Gerar o link do vídeo: ${lErr?.message ?? "sem link"}`);
@@ -134,7 +138,7 @@ export async function publishMatch(db: ServiceClient, job: Pick<JobRow, "match_i
         if (rErr) throw new Error(`Ler o pódio: ${rErr.message}`);
         const { data: account, error: aErr } = await db.from("social_accounts").select("handle").eq("id", accountId).single();
         if (aErr) throw new Error(`Ler o perfil: ${aErr.message}`);
-        return { videoUrl: link.signedUrl, caption: await captionFor(db, m, podium, account.handle), thumbOffsetMs: COVER_MS };
+        return { videoUrl: link.signedUrl, caption: await captionFor(db, m, podium, account.handle), thumbOffsetMs: coverOffset(video.duration_ms) };
       },
       saveContainer: (id) => save({ container_id: id, match_id: m.id, status: "publishing", error: null }),
     });
