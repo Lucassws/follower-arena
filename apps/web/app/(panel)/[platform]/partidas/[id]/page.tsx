@@ -44,7 +44,7 @@ export default async function MatchPage({
   if (!m) notFound();
 
   const from = (page - 1) * PAGE_SIZE;
-  const [podiumRes, rankingRes, jobRes] = await Promise.all([
+  const [podiumRes, rankingRes, jobRes, postRes] = await Promise.all([
     supabase
       .from("match_participants")
       .select("follower_id, username_at_match, avatar_path_at_match, final_position")
@@ -61,7 +61,9 @@ export default async function MatchPage({
       .order("slot")
       .range(from, from + PAGE_SIZE - 1),
     supabase.from("render_jobs").select("*").eq("match_id", id).maybeSingle(),
+    supabase.from("instagram_posts").select("status, permalink, error").eq("match_id", id).maybeSingle(),
   ]);
+  const post = postRes.data;
   for (const r of [podiumRes, rankingRes, jobRes]) if (r.error) throw new Error(r.error.message);
   const podium = podiumRes.data!;
   const ranking = rankingRes.data!;
@@ -196,6 +198,21 @@ export default async function MatchPage({
                 Baixar MP4
               </a>
             )}
+            {post?.status === "published" && (
+              <p className="mt-2 text-center text-sm text-ink-2">
+                Postado no Instagram
+                {post.permalink && (
+                  <>
+                    {" · "}
+                    <a href={post.permalink} target="_blank" rel="noreferrer" className="text-violet-300 hover:underline">
+                      Ver post
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
+            {post?.status === "publishing" && <p className="mt-2 text-center text-sm text-ink-2">Postando no Instagram…</p>}
+            {post?.status === "failed" && <p className="mt-2 text-center text-xs text-rose-300">Não foi postado no Instagram: {post.error}</p>}
             {m.result_fingerprint !== null && m.status !== "completed" && job?.status !== "rendering" && job?.status !== "uploading" && (
               <QueueButton
                 action={retryVideo.bind(null, m.id)}

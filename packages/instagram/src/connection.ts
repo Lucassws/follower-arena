@@ -2,7 +2,7 @@
  * Conexão da conta: login unificado da Meta, aviso de vencimento e reverificação de quem segue.
  */
 import type { ServiceClient } from "@follower-arena/database/server";
-import { exchangeCode, getAccountName, getAssignedAccounts, InstagramApiError, instagramApi, SCOPES, subscribeWebhooks } from "./graph";
+import { exchangeCode, getAccountName, getAssignedAccounts, InstagramApiError, instagramApi, PUBLISH_SCOPE, publishApi, SCOPES, subscribeWebhooks } from "./graph";
 import { supabaseStore } from "./store";
 
 export interface InstagramAppConfig {
@@ -62,6 +62,7 @@ export async function completeConnection(
   const picked = accounts.find((a) => a.igUserId === current?.external_account_id) ?? accounts[0]!;
   const me = { ...picked, name: await getAccountName(token.accessToken, picked.igUserId) };
   await subscribeWebhooks(token.accessToken, me.igUserId);
+  const canPublish = await publishApi(token.accessToken, me.igUserId).canPublish();
   const expiresAt = token.expiresIn ? new Date(Date.now() + token.expiresIn * 1000).toISOString() : null;
 
   // A mesma conta do Instagram não pode estar ligada a duas arenas
@@ -72,7 +73,7 @@ export async function completeConnection(
     ig_user_id: me.igUserId,
     username: me.username,
     access_token: token.accessToken,
-    scopes: [...SCOPES],
+    scopes: canPublish ? [...SCOPES, PUBLISH_SCOPE] : [...SCOPES],
     expires_at: expiresAt,
     refreshed_at: new Date().toISOString(),
   });
@@ -86,6 +87,7 @@ export async function completeConnection(
       external_account_id: me.igUserId,
       connection_status: "connected",
       token_expires_at: expiresAt,
+      can_publish: canPublish,
     })
     .eq("id", accountId);
   if (accErr) throw new Error(`Atualizar conta: ${accErr.message}`);

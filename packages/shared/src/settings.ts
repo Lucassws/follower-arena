@@ -16,6 +16,7 @@ const isValidTimeZone = (tz: string) => {
 /** Configurações editáveis de uma arena (espelha application_settings). */
 export const arenaSettingsSchema = z.object({
   automation_enabled: z.boolean(),
+  auto_publish: z.boolean().default(false),
   match_time: z.string().refine((v) => {
     try {
       parseMatchTime(v);

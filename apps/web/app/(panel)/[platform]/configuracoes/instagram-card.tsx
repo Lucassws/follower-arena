@@ -104,6 +104,12 @@ export async function InstagramCard({
               </dd>
             </div>
             <div className="flex justify-between gap-3">
+              <dt className="text-ink-3">Postar Reels</dt>
+              <dd className={connected && account.can_publish === false ? "text-amber-200" : ""}>
+                {!connected ? "—" : account.can_publish ? "Liberado" : account.can_publish === false ? "Falta a permissão" : "Reconecte para conferir"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
               <dt className="text-ink-3">Último evento recebido</dt>
               <dd className="tabular">{formatDateTime(last?.received_at, timezone)}</dd>
             </div>

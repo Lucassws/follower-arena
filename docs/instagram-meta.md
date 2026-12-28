@@ -50,8 +50,8 @@ Tudo usa a **API oficial do Instagram com login unificado** da Meta. O sistema n
    - **Expiração:** **Nunca** (assim o acesso não vence e você não precisa reconectar).
    - **Ativos:** só a **conta do Instagram** (a conta de anúncios não é necessária).
    - **Permissões:** o sistema precisa de `instagram_basic`, `instagram_manage_messages` e
-     `instagram_manage_comments`. Se der para tirar as outras (`ads_management`, `ads_read`,
-     `instagram_content_publish`), tire: menos permissões deixam a aprovação mais simples. Se não der, pode deixar.
+     `instagram_manage_comments`. Para o sistema postar o Reel sozinho, deixe também `instagram_content_publish`.
+     Se der para tirar as outras (`ads_management`, `ads_read`), tire. Se não der, pode deixar.
    - Salve. Aparece o **ID da configuração** → vai em `INSTAGRAM_LOGIN_CONFIG_ID`.
 4. Ainda nessa tela, em **URL de redirecionamento → Registrar um novo URL de redirecionamento**, cole e salve:
    `https://SEU-PAINEL/api/instagram/callback`
@@ -93,6 +93,27 @@ no app. Para testar:
 
 Se nada chegar, veja **Logs** no painel e a tabela "Problemas comuns" no fim deste guia.
 
+## Postar Reels sozinho
+
+Opcional. Precisa da migration `20261227000016_instagram_publish.sql` e do painel e worker atualizados.
+
+1. No painel: **Configurações → Conexão com o Instagram → Reconectar**. Selecione o seu perfil e aceite tudo.
+2. Olhe a linha **Postar Reels**:
+   - **Liberado:** pronto, pule para o passo 4.
+   - **Falta a permissão:** faça o passo 3.
+3. Em developers.facebook.com → seu app → **Casos de uso** → "Gerenciar mensagens e conteúdo no Instagram" →
+   **Personalizar**:
+   - Em **Permissões e recursos**, adicione `instagram_content_publish`.
+   - Em **Configuração da API com login unificado**, edite a configuração do login e marque
+     `instagram_content_publish`, mantendo as três que já estavam. Salve.
+   - Se a Meta não deixar editar, crie uma configuração nova igual (expiração **Nunca**) com as quatro permissões e
+     troque o `INSTAGRAM_LOGIN_CONFIG_ID` na Vercel (com Redeploy) e no `.env`.
+   - Volte ao painel e clique em **Reconectar** de novo.
+4. **Configurações → Agendamento → Postar no Instagram sozinho** → ligue e **Salve**.
+
+Se continuar "Falta a permissão" com tudo marcado, a Meta está exigindo Acesso avançado: peça na Análise do app
+(Parte 5) para `instagram_content_publish`.
+
 ## Parte 5: pedir a aprovação (Análise do app)
 
 Para funcionar com **qualquer** seguidor, as três permissões precisam de **Acesso avançado**:
@@ -103,8 +124,9 @@ Para funcionar com **qualquer** seguidor, as três permissões precisam de **Ace
 | `instagram_manage_comments` | Receber os comentários com a palavra-chave e responder por direct (resposta privada) |
 | `instagram_manage_messages` | Receber a resposta da pessoa e mandar a confirmação |
 
-Se a configuração do login pediu outras permissões (`ads_*`, `instagram_content_publish`), **não peça** Acesso
-avançado para elas: o sistema não usa.
+Se a configuração do login pediu `ads_*`, **não peça** Acesso avançado: o sistema não usa. A
+`instagram_content_publish` só serve para postar no seu próprio perfil: tente primeiro sem pedir (veja
+[Postar Reels sozinho](#postar-reels-sozinho)).
 
 ### 5.1 Arrumar a casa (Configurações do app → Básico)
 

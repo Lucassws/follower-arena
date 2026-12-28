@@ -53,7 +53,7 @@ export async function muxAudio(videoFile: string, audioFile: string, outFile: st
     run([
       "-i", videoFile, "-i", audioFile,
       "-map", "0:v:0", "-map", "1:a:0",
-      "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+      "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
       "-shortest", "-movflags", "+faststart", outFile,
     ]),
     "áudio",

@@ -97,6 +97,7 @@ export const JOB_KIND: Record<JobKind, string> = {
   daily_match: "Partida diária",
   manual_match: "Partida manual",
   render_video: "Refazer vídeo",
+  publish_instagram: "Postar no Instagram",
 };
 
 export const JOB_STATUS: Record<JobStatus, { label: string; tone: Tone }> = {

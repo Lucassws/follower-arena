@@ -82,6 +82,14 @@ export function SettingsForm({
             label="Automação ligada"
             hint="Executa a partida e gera o vídeo todos os dias no horário abaixo"
           />
+          {platform === "instagram" && (
+            <Toggle
+              name="auto_publish"
+              defaultChecked={settings.auto_publish}
+              label="Postar no Instagram sozinho"
+              hint="Quando o vídeo da partida do dia fica pronto, ele sai como Reel com a legenda. Partida de teste nunca é postada. Precisa da permissão de publicar (veja “Postar Reels” na conexão acima)"
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Horário da partida" error={fe.match_time}>
               <input type="time" name="match_time" defaultValue={settings.match_time.slice(0, 5)} required className={inputClass} />

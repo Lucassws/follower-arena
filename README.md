@@ -306,6 +306,18 @@ participantes, pódio com @, como entrar com a palavra-chave e o horário das Co
 Telegram, segure o dedo nela → Copiar. O texto fica em `apps/worker/src/caption.ts`. Para desligar:
 `TELEGRAM_SEND_CAPTION=0`.
 
+## Postar no Instagram sozinho
+
+Com **Configurações → Agendamento → Postar no Instagram sozinho** ligado, o vídeo da **partida do dia** sai como Reel
+assim que fica pronto, com a mesma legenda do Telegram. A capa é a abertura do vídeo (não entrega o campeão).
+
+- Precisa da permissão `instagram_content_publish`: passo a passo em
+  [docs/instagram-meta.md](docs/instagram-meta.md#postar-reels-sozinho). O cartão da conexão mostra "Postar Reels: Liberado".
+- Partida de teste, extra ou vídeo antigo refeito **nunca** são postados.
+- **No máximo um post por dia** (tabela `instagram_posts`): rodar a partida do dia de novo não posta outra vez.
+- Se falhar, tenta de novo em 1, 5 e 25 min. Se desistir (ou faltar a permissão), chega um aviso para postar à mão.
+- Código: `packages/instagram/src/publish.ts` e `apps/worker/src/publish.ts`. Migration 16.
+
 ## Ranking público (`/ranking`)
 
 Página aberta, sem login, para os seguidores: `https://<seu-painel>/ranking`.
@@ -385,6 +397,7 @@ Resumo:
 | `admin_users` | Quem pode acessar o painel |
 | `jobs` / `worker_status` | Fila de tarefas e workers online |
 | `instagram_credentials` | Token de acesso (só servidor) |
+| `instagram_posts` | Reel de cada dia (um por arena e data) |
 | `instagram_events` | Comentários e mensagens recebidos pelo webhook (com novas tentativas) |
 
 Garantias que o próprio banco aplica:
@@ -426,6 +439,7 @@ npm install
    13. `20261213000013_ranking_views.sql` (métricas de acesso ao ranking)
    14. `20261214000014_visual_theme.sql` (tema visual: Natal)
    15. `20261214000015_visual_theme_grant.sql` (libera salvar o tema pelo painel)
+   16. `20261227000016_instagram_publish.sql` (postar no Instagram sozinho)
 
    (Com a [Supabase CLI](https://supabase.com/docs/guides/cli) instalada, use `supabase link` e depois `supabase db push`.)
 

@@ -70,7 +70,7 @@ export default async function DashboardPage() {
   const tz = arena.settings.timezone;
   const worker = automation.online[0];
   // Partida na fila ou rodando: a página se atualiza sozinha até terminar
-  const busy = automation.hasPendingManual || automation.jobs.some((j) => j.status === "queued" || j.status === "running");
+  const busy = automation.hasPendingManual || automation.jobs.some((j) => j.kind !== "publish_instagram" && (j.status === "queued" || j.status === "running"));
 
   return (
     <>

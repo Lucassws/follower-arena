@@ -34,6 +34,8 @@ export interface SocialAccountRow {
   is_enabled: boolean;
   connection_status: ConnectionStatus;
   token_expires_at: string | null;
+  /** A Meta liberou a permissão de publicar? null = ainda não conferido. */
+  can_publish: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -192,6 +194,8 @@ export interface RenderJobRow {
 export interface ApplicationSettingsRow {
   social_account_id: string;
   automation_enabled: boolean;
+  /** Posta o vídeo da partida do dia no Instagram sozinho. */
+  auto_publish: boolean;
   match_time: string;
   timezone: string;
   max_participants: number;
@@ -225,7 +229,7 @@ export interface AutomationLogRow {
   created_at: string;
 }
 
-export type JobKind = "daily_match" | "manual_match" | "render_video";
+export type JobKind = "daily_match" | "manual_match" | "render_video" | "publish_instagram";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
 export interface JobRow {
@@ -268,6 +272,22 @@ export interface InstagramCredentialsRow {
   /** Vazio = não vence (login unificado com validade "Nunca"). */
   expires_at: string | null;
   refreshed_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Reel da partida do dia: no máximo um por arena e data. */
+export interface InstagramPostRow {
+  id: string;
+  social_account_id: string;
+  match_date: string;
+  match_id: string | null;
+  status: "publishing" | "published" | "failed";
+  container_id: string | null;
+  media_id: string | null;
+  permalink: string | null;
+  error: string | null;
+  published_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -347,6 +367,7 @@ export type Database = {
         InstagramCredentialsRow,
         Insertable<InstagramCredentialsRow, "social_account_id" | "ig_user_id" | "username" | "access_token">
       >;
+      instagram_posts: Table<InstagramPostRow, Insertable<InstagramPostRow, "social_account_id" | "match_date">>;
       instagram_events: Table<
         InstagramEventRow,
         Insertable<InstagramEventRow, "social_account_id" | "event_key" | "kind" | "sender_id" | "payload">

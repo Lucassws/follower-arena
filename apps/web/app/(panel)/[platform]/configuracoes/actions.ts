@@ -17,6 +17,7 @@ export async function saveSettings(platform: string, _prev: SettingsState, formD
   const parsed = arenaSettingsSchema.safeParse({
     ...raw,
     automation_enabled: formData.get("automation_enabled") === "on",
+    auto_publish: formData.get("auto_publish") === "on",
     sound_enabled: formData.get("sound_enabled") === "on",
   });
 

@@ -19,6 +19,9 @@ const GRAPH = "https://graph.facebook.com";
  */
 export const SCOPES = ["instagram_basic", "instagram_manage_messages", "instagram_manage_comments"] as const;
 
+/** Permissão extra, só para postar o vídeo sozinho. Sem ela, o resto funciona igual. */
+export const PUBLISH_SCOPE = "instagram_content_publish";
+
 /** Campos do webhook assinados pela conta. */
 export const WEBHOOK_FIELDS = ["comments", "messages"] as const;
 
@@ -42,10 +45,15 @@ export class InstagramApiError extends Error {
   get isProfileUnavailable() {
     return this.code === 9010;
   }
+
+  /** Falta uma permissão no acesso (a pessoa precisa liberar na Meta e reconectar). */
+  get isPermissionError() {
+    return this.code === 10 || (this.code !== undefined && this.code >= 200 && this.code <= 299);
+  }
 }
 
-async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+async function call<T>(url: string, init: RequestInit = {}, timeoutMs = 15_000): Promise<T> {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number; error_subcode?: number } };
   if (!res.ok || body.error) {
     const e = body.error ?? {};
@@ -170,6 +178,76 @@ export function instagramApi(token: string, igUserId: string): InstagramApi {
         profilePic: p.profile_pic ?? null,
         followsUs: p.is_user_follow_business === true,
       };
+    },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Publicação de Reels (permissão instagram_content_publish)
+// -----------------------------------------------------------------------------
+export interface ContainerState {
+  code: "IN_PROGRESS" | "FINISHED" | "PUBLISHED" | "ERROR" | "EXPIRED";
+  /** Explicação da Meta quando dá erro. */
+  detail: string | null;
+}
+
+export interface PublishApi {
+  /** A Meta baixa o vídeo de `videoUrl` (precisa abrir sem login). Devolve o id do container. */
+  createReel(opts: { videoUrl: string; caption: string; thumbOffsetMs?: number }): Promise<string>;
+  containerStatus(containerId: string): Promise<ContainerState>;
+  /** Publica o container pronto. Devolve o id do post. */
+  publish(containerId: string): Promise<string>;
+  permalink(mediaId: string): Promise<string | null>;
+  /** O acesso atual pode publicar? null = não deu para saber agora. */
+  canPublish(): Promise<boolean | null>;
+}
+
+export function publishApi(token: string, igUserId: string): PublishApi {
+  const auth = { authorization: `Bearer ${token}` };
+  const user = encodeURIComponent(igUserId);
+  const post = (path: string, body: Record<string, unknown>) =>
+    call<{ id?: string }>(
+      api(path),
+      { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) },
+      60_000,
+    ).then((r) => {
+      if (!r.id) throw new Error("A Meta não devolveu o identificador do post");
+      return r.id;
+    });
+
+  return {
+    createReel: ({ videoUrl, caption, thumbOffsetMs }) =>
+      post(`${user}/media`, {
+        media_type: "REELS",
+        video_url: videoUrl,
+        caption,
+        share_to_feed: true,
+        ...(thumbOffsetMs === undefined ? {} : { thumb_offset: thumbOffsetMs }),
+      }),
+    async containerStatus(containerId) {
+      const r = await call<{ status_code: ContainerState["code"]; status?: string }>(
+        api(encodeURIComponent(containerId), { fields: "status_code,status" }),
+        { headers: auth },
+      );
+      return { code: r.status_code, detail: r.status ?? null };
+    },
+    publish: (containerId) => post(`${user}/media_publish`, { creation_id: containerId }),
+    async permalink(mediaId) {
+      try {
+        const r = await call<{ permalink?: string }>(api(encodeURIComponent(mediaId), { fields: "permalink" }), { headers: auth });
+        return r.permalink ?? null;
+      } catch {
+        return null; // o post saiu; só não temos o link
+      }
+    },
+    async canPublish() {
+      try {
+        // Consulta que exige a mesma permissão de publicar, sem postar nada
+        await call(api(`${user}/content_publishing_limit`, { fields: "quota_usage" }), { headers: auth });
+        return true;
+      } catch (err) {
+        return err instanceof InstagramApiError && err.isPermissionError ? false : null;
+      }
     },
   };
 }

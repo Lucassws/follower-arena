@@ -6,3 +6,4 @@ export * from "./store";
 export * from "./runner";
 export * from "./connection";
 export * from "./recover";
+export * from "./publish";

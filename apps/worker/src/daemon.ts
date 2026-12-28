@@ -25,14 +25,14 @@ import {
   sendTelegramVideo,
   telegramVideoOn,
 } from "./notify";
-import { buildCaption } from "./caption";
 import { discardMatches, renderMatch, runMatch } from "./pipeline";
+import { captionFor, enqueuePublish, FatalPublishError, publishMatch } from "./publish";
 import { dailyJobKey, dueDailyMatch } from "./scheduler";
 
 loadRootEnv();
 
 const errMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const POLL_MS = 5_000;
 const SCHEDULE_MS = 60_000;
 const HEARTBEAT_MS = 30_000;
@@ -149,6 +149,18 @@ async function runJob(job: JobRow): Promise<{ matchId?: string; payload?: Json }
       await renderMatch(job.match_id, { onProgress, db });
       return { matchId: job.match_id };
     }
+    case "publish_instagram": {
+      activity = "Postando no Instagram";
+      const r = await publishMatch(db, job);
+      if (r.result === "published") {
+        await notify(`✅ Reel da partida do dia postado no Instagram!${r.permalink ? `\n${r.permalink}` : ""}`);
+      } else if (r.result === "already") {
+        const text = "Essa data já tem um Reel postado, então o vídeo novo não foi postado. Para trocar, apague o post no Instagram e poste o vídeo novo à mão.";
+        await log("warn", text, job.social_account_id, job.match_id);
+        await notify(`ℹ️ Follower Arena: ${text}`);
+      }
+      return { matchId: job.match_id ?? undefined };
+    }
   }
 }
 
@@ -161,7 +173,7 @@ async function processJob(job: JobRow) {
       ? "Partida de teste"
       : job.kind === "manual_match" && mode === "daily"
         ? "Partida do dia"
-        : { daily_match: "Partida diária", manual_match: "Partida manual", render_video: "Vídeo" }[job.kind];
+        : { daily_match: "Partida diária", manual_match: "Partida manual", render_video: "Vídeo", publish_instagram: "Postagem no Instagram" }[job.kind];
   console.log(`${new Date().toISOString()} ▶ ${label} (tentativa ${job.attempts}/${job.max_attempts})`);
 
   let ok = false;
@@ -169,9 +181,19 @@ async function processJob(job: JobRow) {
   let matchId: string | undefined;
   try {
     ({ matchId } = await runJob(job));
+    // Antes de finalizar a tarefa: se o worker cair aqui, ela é retomada e o post não se perde
+    if (matchId && job.kind !== "publish_instagram") {
+      await enqueuePublish(db, matchId).catch(async (err) => {
+        // A partida está pronta: problema no post não pode virar falha da partida
+        await log("error", `Não foi possível preparar o post do Instagram: ${errMessage(err)}`, job.social_account_id, matchId);
+        await notify(`⚠️ Follower Arena: o Reel não vai ser postado sozinho hoje. Poste à mão.\n${errMessage(err)}`);
+      });
+    }
     ok = true;
   } catch (err) {
     failure = errMessage(err);
+    // Tentar de novo não adianta: falha já, para o aviso chegar na hora
+    if (err instanceof FatalPublishError) await db.from("jobs").update({ max_attempts: job.attempts }).eq("id", job.id);
   }
   matchId ??= job.match_id ?? undefined;
 
@@ -188,10 +210,14 @@ async function processJob(job: JobRow) {
 
   if (ok) {
     await log("info", `${label} concluída`, job.social_account_id, matchId);
-    if (matchId && notifyOnSuccess() && notifyChannels().length) await notifySuccess(matchId);
+    if (job.kind !== "publish_instagram" && matchId && notifyOnSuccess() && notifyChannels().length) await notifySuccess(matchId);
   } else if (status === "failed") {
     await log("error", `${label} falhou de vez após ${job.attempts} tentativas: ${failure}`, job.social_account_id, matchId);
-    await notify(`⚠️ Follower Arena: ${label.toLowerCase()} falhou após ${job.attempts} tentativas.\n${failure}${panelLink("/logs?nivel=error")}`);
+    if (job.kind === "publish_instagram") {
+      await notify(`⚠️ Follower Arena: não consegui postar o Reel no Instagram.\n${failure}\n\nO vídeo e a legenda estão nas mensagens acima: poste à mão hoje.${panelLink("/instagram/configuracoes")}`);
+    } else {
+      await notify(`⚠️ Follower Arena: ${label.toLowerCase()} falhou após ${job.attempts} tentativas.\n${failure}${panelLink("/logs?nivel=error")}`);
+    }
   } else {
     await log("warn", `${label} falhou (tentativa ${job.attempts}/${job.max_attempts}), vai tentar de novo: ${failure}`, job.social_account_id, matchId);
   }
@@ -261,22 +287,8 @@ async function sendCaption(
   handle: string | undefined,
 ) {
   if (!process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_SEND_CAPTION === "0") return;
-  const { data: s } = await db
-    .from("application_settings")
-    .select("entry_keyword, match_time")
-    .eq("social_account_id", m.social_account_id)
-    .maybeSingle();
-  await sendTelegramText("📝 Legenda para o post (segure o dedo → Copiar):");
-  await sendTelegramText(
-    buildCaption({
-      date: m.match_date,
-      participants: m.participant_count,
-      podium,
-      handle: handle ?? "",
-      keyword: s?.entry_keyword ?? "ARENA",
-      matchTime: s?.match_time,
-    }),
-  );
+  await sendTelegramText("📝 Legenda do post (para copiar: segure o dedo → Copiar):");
+  await sendTelegramText(await captionFor(db, m, podium, handle ?? ""));
 }
 
 /**
